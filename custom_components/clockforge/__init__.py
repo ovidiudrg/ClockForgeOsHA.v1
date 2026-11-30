@@ -14,9 +14,29 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import RelayClient
-from .const import ATTR_SECONDS, ATTR_TEXT, CONF_RELAY_URL, CONF_TOKEN, DOMAIN, PLATFORMS, SERVICE_SHOW_MESSAGE
+from .const import (
+    ATTR_BEEPS,
+    ATTR_COLOR,
+    ATTR_PULSES,
+    ATTR_SECONDS,
+    ATTR_TEXT,
+    ATTR_TUBES,
+    CONF_RELAY_URL,
+    CONF_TOKEN,
+    DOMAIN,
+    PLATFORMS,
+    SERVICE_NOTIFY,
+    SERVICE_SHOW_MESSAGE,
+)
 from .coordinator import ClockForgeCoordinator
-from .model import MAX_MESSAGE_LENGTH, MAX_MESSAGE_SECONDS, message_payload
+from .model import (
+    MAX_MESSAGE_LENGTH,
+    MAX_MESSAGE_SECONDS,
+    MAX_NOTIFY_BEEPS,
+    MAX_NOTIFY_PULSES,
+    message_payload,
+    notify_payload,
+)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -29,22 +49,53 @@ SHOW_MESSAGE_SCHEMA = vol.Schema(
 )
 
 
+NOTIFY_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional(ATTR_COLOR, default=[255, 255, 255]): vol.All(
+            vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple)
+        ),
+        vol.Optional(ATTR_PULSES, default=3): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_NOTIFY_PULSES)),
+        vol.Optional(ATTR_TUBES, default=True): cv.boolean,
+        vol.Optional(ATTR_BEEPS, default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_NOTIFY_BEEPS)),
+        vol.Optional(ATTR_TEXT): vol.All(cv.string, vol.Length(max=MAX_MESSAGE_LENGTH)),
+        vol.Optional(ATTR_SECONDS, default=8): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_MESSAGE_SECONDS)),
+    }
+)
+
+
+async def _send_to_devices(hass: HomeAssistant, device_ids: list[str], command: str, payload: dict) -> None:
+    registry = dr.async_get(hass)
+    for device_id in device_ids:
+        device = registry.async_get(device_id)
+        uid = next((ident for domain, ident in device.identifiers if domain == DOMAIN), None) if device else None
+        coordinator = _coordinator_for(hass, device)
+        if uid is None or coordinator is None:
+            raise ServiceValidationError(f"{device_id} is not a ClockForge clock")
+        await coordinator.async_command(uid, command, payload)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def show_message(call: ServiceCall) -> None:
         try:
             payload = message_payload(call.data[ATTR_TEXT], call.data[ATTR_SECONDS])
         except ValueError as err:
             raise ServiceValidationError("The message needs plain characters (letters, digits, punctuation)") from err
-        registry = dr.async_get(hass)
-        for device_id in call.data[ATTR_DEVICE_ID]:
-            device = registry.async_get(device_id)
-            uid = next((ident for domain, ident in device.identifiers if domain == DOMAIN), None) if device else None
-            coordinator = _coordinator_for(hass, device)
-            if uid is None or coordinator is None:
-                raise ServiceValidationError(f"{device_id} is not a ClockForge clock")
-            await coordinator.async_command(uid, "showMessage", payload)
+        await _send_to_devices(hass, call.data[ATTR_DEVICE_ID], "showMessage", payload)
+
+    async def notify(call: ServiceCall) -> None:
+        payload = notify_payload(
+            rgb=call.data[ATTR_COLOR],
+            pulses=call.data[ATTR_PULSES],
+            tubes=call.data[ATTR_TUBES],
+            beeps=call.data[ATTR_BEEPS],
+            text=call.data.get(ATTR_TEXT),
+            seconds=call.data[ATTR_SECONDS],
+        )
+        await _send_to_devices(hass, call.data[ATTR_DEVICE_ID], "notify", payload)
 
     hass.services.async_register(DOMAIN, SERVICE_SHOW_MESSAGE, show_message, schema=SHOW_MESSAGE_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_NOTIFY, notify, schema=NOTIFY_SCHEMA)
     return True
 
 

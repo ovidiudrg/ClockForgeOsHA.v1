@@ -98,6 +98,37 @@ def message_payload(text: str, seconds: int) -> dict[str, Any]:
     return {"text": clean, "seconds": clamp(seconds, 1, MAX_MESSAGE_SECONDS)}
 
 
+MAX_NOTIFY_PULSES = 10
+MAX_NOTIFY_BEEPS = 5
+
+
+def notify_payload(
+    *,
+    rgb: tuple[int, int, int] = (255, 255, 255),
+    pulses: int = 3,
+    tubes: bool = True,
+    beeps: int = 0,
+    text: str | None = None,
+    seconds: int = 8,
+) -> dict[str, Any]:
+    """The relay's "notify" command: LEDs pulse in `rgb`, tubes roll, a few beeps, VFD text."""
+    red, green, blue = (clamp(c, 0, 255) for c in rgb)
+    payload: dict[str, Any] = {
+        "red": red,
+        "green": green,
+        "blue": blue,
+        "pulses": clamp(pulses, 1, MAX_NOTIFY_PULSES),
+        "tubes": bool(tubes),
+        "beeps": clamp(beeps, 0, MAX_NOTIFY_BEEPS),
+    }
+    if text:
+        clean = "".join(ch for ch in text if 32 <= ord(ch) < 127).strip()[:MAX_MESSAGE_LENGTH]
+        if clean:
+            payload["text"] = clean
+            payload["seconds"] = clamp(seconds, 1, MAX_MESSAGE_SECONDS)
+    return payload
+
+
 @dataclass(frozen=True)
 class _Override:
     section: str

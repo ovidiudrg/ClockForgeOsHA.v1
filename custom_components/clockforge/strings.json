@@ -30,46 +30,133 @@
     }
   },
   "entity": {
-    "light": { "leds": { "name": "LEDs" } },
+    "light": {
+      "leds": {
+        "name": "LEDs"
+      }
+    },
     "switch": {
-      "tubes": { "name": "Tubes" },
-      "wake_on_motion": { "name": "Wake on motion" }
+      "tubes": {
+        "name": "Tubes"
+      },
+      "wake_on_motion": {
+        "name": "Wake on motion"
+      }
     },
     "number": {
-      "tube_brightness": { "name": "Tube brightness" },
-      "sleep_after": { "name": "Sleep after no motion" }
+      "tube_brightness": {
+        "name": "Tube brightness"
+      },
+      "sleep_after": {
+        "name": "Sleep after no motion"
+      }
     },
     "sensor": {
-      "temperature": { "name": "Temperature" },
-      "humidity": { "name": "Humidity" },
-      "pressure": { "name": "Pressure" },
-      "illuminance": { "name": "Illuminance" },
-      "outdoor_temperature": { "name": "Outdoor temperature" },
-      "outdoor_humidity": { "name": "Outdoor humidity" },
-      "wifi_signal": { "name": "Wi-Fi signal" },
-      "uptime": { "name": "Uptime" },
-      "firmware": { "name": "Firmware" },
-      "last_seen": { "name": "Last report" }
+      "temperature": {
+        "name": "Temperature"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "pressure": {
+        "name": "Pressure"
+      },
+      "illuminance": {
+        "name": "Illuminance"
+      },
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "outdoor_humidity": {
+        "name": "Outdoor humidity"
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal"
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "last_seen": {
+        "name": "Last report"
+      }
     },
     "binary_sensor": {
-      "online": { "name": "Online" },
-      "motion": { "name": "Motion" },
-      "occupancy": { "name": "Occupancy" }
+      "online": {
+        "name": "Online"
+      },
+      "motion": {
+        "name": "Motion"
+      },
+      "occupancy": {
+        "name": "Occupancy"
+      }
     },
     "button": {
-      "cathode_protection": { "name": "Cathode protection" },
-      "sync_time": { "name": "Sync time" },
-      "stop_alarm": { "name": "Stop alarm" }
+      "cathode_protection": {
+        "name": "Cathode protection"
+      },
+      "sync_time": {
+        "name": "Sync time"
+      },
+      "stop_alarm": {
+        "name": "Stop alarm"
+      }
     }
   },
   "services": {
+    "notify": {
+      "name": "Notify",
+      "description": "A notification on the clocks: the LEDs pulse in a colour (even when they are off), the tubes roll once, a few beeps; VFD clocks can also show a short text.",
+      "fields": {
+        "device_id": {
+          "name": "Clocks",
+          "description": "The clocks that show it."
+        },
+        "color": {
+          "name": "Colour",
+          "description": "The LEDs' colour."
+        },
+        "pulses": {
+          "name": "Pulses",
+          "description": "How many one-second pulses (1-10)."
+        },
+        "tubes": {
+          "name": "Roll the tubes",
+          "description": "A short roll of the tubes (when they are lit)."
+        },
+        "beeps": {
+          "name": "Beeps",
+          "description": "Short beeps (0-5); never over a ringing alarm."
+        },
+        "text": {
+          "name": "Text",
+          "description": "VFD clocks only: up to 64 plain characters."
+        },
+        "seconds": {
+          "name": "Text seconds",
+          "description": "How long the text stays on."
+        }
+      }
+    },
     "show_message": {
       "name": "Show message",
       "description": "Shows a short text on clocks that can show letters (VFD clocks; nixie tubes show only digits).",
       "fields": {
-        "device_id": { "name": "Clocks", "description": "The clocks that show it." },
-        "text": { "name": "Text", "description": "Up to 64 plain characters." },
-        "seconds": { "name": "Seconds", "description": "How long it stays on." }
+        "device_id": {
+          "name": "Clocks",
+          "description": "The clocks that show it."
+        },
+        "text": {
+          "name": "Text",
+          "description": "Up to 64 plain characters."
+        },
+        "seconds": {
+          "name": "Seconds",
+          "description": "How long it stays on."
+        }
       }
     }
   }

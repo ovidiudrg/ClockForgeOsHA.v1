@@ -176,6 +176,37 @@ async def test_a_revoked_token_asks_for_a_new_one(hass: HomeAssistant, aioclient
     assert any(flow["context"]["source"] == "reauth" for flow in flows)
 
 
+async def test_notify_service(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    registry = dr.async_get(hass)
+    cf6 = registry.async_get_device(identifiers={(DOMAIN, CF6["uid"])})
+    cf4 = registry.async_get_device(identifiers={(DOMAIN, CF4["uid"])})
+    await hass.services.async_call(
+        DOMAIN,
+        "notify",
+        {"device_id": [cf6.id, cf4.id], "color": [0, 120, 255], "pulses": 5, "beeps": 2, "text": "Door bell"},
+        blocking=True,
+    )
+    sent = commands(aioclient_mock)[-2:]
+    expected = {
+        "commandType": "notify",
+        "payload": {"red": 0, "green": 120, "blue": 255, "pulses": 5, "tubes": True, "beeps": 2, "text": "Door bell", "seconds": 8},
+    }
+    assert sent == [expected, expected], "one command per clock"
+
+    await hass.services.async_call(DOMAIN, "notify", {"device_id": [cf6.id]}, blocking=True)
+    assert commands(aioclient_mock)[-1]["payload"] == {"red": 255, "green": 255, "blue": 255, "pulses": 3, "tubes": True, "beeps": 0}
+
+
+async def test_notify_refuses_out_of_range(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, CF6["uid"])})
+    import voluptuous as vol
+
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(DOMAIN, "notify", {"device_id": [device.id], "pulses": 50}, blocking=True)
+
+
 async def test_show_message_service(hass: HomeAssistant, aioclient_mock) -> None:
     await setup_entry(hass, aioclient_mock)
     device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, CF6["uid"])})

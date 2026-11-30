@@ -30,46 +30,133 @@
     }
   },
   "entity": {
-    "light": { "leds": { "name": "LED-uri" } },
+    "light": {
+      "leds": {
+        "name": "LED-uri"
+      }
+    },
     "switch": {
-      "tubes": { "name": "Tuburi" },
-      "wake_on_motion": { "name": "Trezire la mișcare" }
+      "tubes": {
+        "name": "Tuburi"
+      },
+      "wake_on_motion": {
+        "name": "Trezire la mișcare"
+      }
     },
     "number": {
-      "tube_brightness": { "name": "Luminozitate tuburi" },
-      "sleep_after": { "name": "Adoarme după (fără mișcare)" }
+      "tube_brightness": {
+        "name": "Luminozitate tuburi"
+      },
+      "sleep_after": {
+        "name": "Adoarme după (fără mișcare)"
+      }
     },
     "sensor": {
-      "temperature": { "name": "Temperatură" },
-      "humidity": { "name": "Umiditate" },
-      "pressure": { "name": "Presiune" },
-      "illuminance": { "name": "Lumină" },
-      "outdoor_temperature": { "name": "Temperatură afară" },
-      "outdoor_humidity": { "name": "Umiditate afară" },
-      "wifi_signal": { "name": "Semnal Wi-Fi" },
-      "uptime": { "name": "Timp de funcționare" },
-      "firmware": { "name": "Firmware" },
-      "last_seen": { "name": "Ultimul raport" }
+      "temperature": {
+        "name": "Temperatură"
+      },
+      "humidity": {
+        "name": "Umiditate"
+      },
+      "pressure": {
+        "name": "Presiune"
+      },
+      "illuminance": {
+        "name": "Lumină"
+      },
+      "outdoor_temperature": {
+        "name": "Temperatură afară"
+      },
+      "outdoor_humidity": {
+        "name": "Umiditate afară"
+      },
+      "wifi_signal": {
+        "name": "Semnal Wi-Fi"
+      },
+      "uptime": {
+        "name": "Timp de funcționare"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "last_seen": {
+        "name": "Ultimul raport"
+      }
     },
     "binary_sensor": {
-      "online": { "name": "Online" },
-      "motion": { "name": "Mișcare" },
-      "occupancy": { "name": "Prezență" }
+      "online": {
+        "name": "Online"
+      },
+      "motion": {
+        "name": "Mișcare"
+      },
+      "occupancy": {
+        "name": "Prezență"
+      }
     },
     "button": {
-      "cathode_protection": { "name": "Protecția catozilor" },
-      "sync_time": { "name": "Sincronizează ora" },
-      "stop_alarm": { "name": "Oprește alarma" }
+      "cathode_protection": {
+        "name": "Protecția catozilor"
+      },
+      "sync_time": {
+        "name": "Sincronizează ora"
+      },
+      "stop_alarm": {
+        "name": "Oprește alarma"
+      }
     }
   },
   "services": {
+    "notify": {
+      "name": "Notificare",
+      "description": "O notificare pe ceasuri: LED-urile pulsează într-o culoare (chiar dacă sunt stinse), tuburile se rotesc o dată, câteva bipuri; ceasurile VFD pot afișa și un text scurt.",
+      "fields": {
+        "device_id": {
+          "name": "Ceasuri",
+          "description": "Ceasurile pe care apare."
+        },
+        "color": {
+          "name": "Culoare",
+          "description": "Culoarea LED-urilor."
+        },
+        "pulses": {
+          "name": "Pulsuri",
+          "description": "Câte pulsuri de o secundă (1-10)."
+        },
+        "tubes": {
+          "name": "Rotește tuburile",
+          "description": "O rotire scurtă a tuburilor (când sunt aprinse)."
+        },
+        "beeps": {
+          "name": "Bipuri",
+          "description": "Bipuri scurte (0-5); niciodată peste o alarmă."
+        },
+        "text": {
+          "name": "Text",
+          "description": "Doar ceasurile VFD: până la 64 de caractere simple."
+        },
+        "seconds": {
+          "name": "Secunde text",
+          "description": "Cât rămâne textul afișat."
+        }
+      }
+    },
     "show_message": {
       "name": "Afișează mesaj",
       "description": "Arată un text scurt pe ceasurile care pot afișa litere (VFD; tuburile nixie arată doar cifre).",
       "fields": {
-        "device_id": { "name": "Ceasuri", "description": "Ceasurile pe care apare." },
-        "text": { "name": "Text", "description": "Până la 64 de caractere simple." },
-        "seconds": { "name": "Secunde", "description": "Cât rămâne afișat." }
+        "device_id": {
+          "name": "Ceasuri",
+          "description": "Ceasurile pe care apare."
+        },
+        "text": {
+          "name": "Text",
+          "description": "Până la 64 de caractere simple."
+        },
+        "seconds": {
+          "name": "Secunde",
+          "description": "Cât rămâne afișat."
+        }
       }
     }
   }

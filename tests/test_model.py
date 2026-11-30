@@ -40,6 +40,16 @@ def test_messages_keep_plain_characters_and_limits():
         model.message_payload("ăîș", 5)
 
 
+def test_notify_payload_defaults_and_limits():
+    assert model.notify_payload() == {"red": 255, "green": 255, "blue": 255, "pulses": 3, "tubes": True, "beeps": 0}
+    payload = model.notify_payload(rgb=(0, 300, -5), pulses=99, tubes=False, beeps=9, text="  Ușa  deschisă ", seconds=0)
+    assert payload == {
+        "red": 0, "green": 255, "blue": 0, "pulses": 10, "tubes": False, "beeps": 5,
+        "text": "Ua  deschis", "seconds": 1,
+    }
+    assert "text" not in model.notify_payload(text="ăîș"), "nothing printable: no text sent"
+
+
 def test_overrides_show_the_new_value_until_the_clock_reports():
     devices = {"cf6": {"uid": "cf6", "display": {"on": True, "brightness": 80}}}
     overrides = model.Overrides()
