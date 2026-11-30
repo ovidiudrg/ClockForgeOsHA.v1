@@ -1,0 +1,2 @@
+# Plain tests (tests/): pytest, aiohttp. Home Assistant tests (tests_ha/, Linux or macOS):
+pytest-homeassistant-custom-component

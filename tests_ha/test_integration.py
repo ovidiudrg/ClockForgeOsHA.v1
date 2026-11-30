@@ -1,0 +1,185 @@
+"""The integration in a real Home Assistant, with the relay faked by aioclient_mock."""
+
+from __future__ import annotations
+
+import copy
+import json
+
+import pytest
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.clockforge.const import CONF_RELAY_URL, CONF_TOKEN, DOMAIN
+
+RELAY = "https://relay.example"
+TOKEN = "cfi_" + "a" * 43
+DEVICES_URL = f"{RELAY}/v1/integration/devices"
+
+CF6 = {
+    "uid": "cf6-4C2E3DB267AC",
+    "name": "Living room",
+    "profile": "cf6",
+    "online": True,
+    "lastSeenAt": "2026-11-30T11:59:10.000Z",
+    "firmware": "cf6-stable-20261130-r1",
+    "display": {"on": True, "tubesOn": True, "brightness": 80, "wakeOnMotion": True, "sleepAfterSeconds": 600},
+    "lighting": {"enabled": True, "mode": 15, "speed": 120, "brightness": 128, "red": 255, "green": 110, "blue": 20},
+    "sensors": {"temperature": 21.5, "humidity": 40, "pressure": None, "lux": None, "motion": False, "occupancy": True},
+    "outdoor": {"temperature": 4.5, "humidity": 80, "pressure": 1012},
+    "system": {"uptimeSeconds": 3600, "rssiDbm": -58, "freeHeapBytes": 90000, "minFreeHeapBytes": 41000},
+}
+CF4 = {
+    **copy.deepcopy(CF6),
+    "uid": "cf4-30E237BD9E7C",
+    "name": "Bedroom",
+    "profile": "cf4",
+    "online": False,
+    "sensors": {"temperature": None, "humidity": None, "pressure": None, "lux": None, "motion": None, "occupancy": None},
+}
+
+
+def mock_relay(aioclient_mock, devices=None, status=200):
+    aioclient_mock.clear_requests()
+    body = {"devices": devices if devices is not None else [copy.deepcopy(CF6), copy.deepcopy(CF4)]}
+    aioclient_mock.get(DEVICES_URL, status=status, json=body if status == 200 else {"error": "invalid_integration_token"})
+    for uid in (CF6["uid"], CF4["uid"]):
+        aioclient_mock.post(
+            f"{RELAY}/v1/integration/devices/{uid}/commands",
+            status=201,
+            json={"command": {"id": "c1", "status": "queued"}},
+        )
+
+
+def commands(aioclient_mock):
+    return [json.loads(json.dumps(call[2])) for call in aioclient_mock.mock_calls if call[0] == "POST"]
+
+
+async def setup_entry(hass: HomeAssistant, aioclient_mock) -> MockConfigEntry:
+    mock_relay(aioclient_mock)
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_RELAY_URL: RELAY, CONF_TOKEN: TOKEN}, unique_id="x")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_config_flow_creates_an_entry(hass: HomeAssistant, aioclient_mock) -> None:
+    mock_relay(aioclient_mock)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_RELAY_URL: RELAY + "/", CONF_TOKEN: f" {TOKEN} "}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "ClockForge (2 clocks)"
+    assert result["data"] == {CONF_RELAY_URL: RELAY, CONF_TOKEN: TOKEN}
+
+
+@pytest.mark.parametrize(
+    ("url", "token", "status", "error"),
+    [
+        ("http://relay.example", TOKEN, 200, "https_required"),
+        (RELAY, "not-a-token", 200, "invalid_token_format"),
+        (RELAY, TOKEN, 401, "invalid_auth"),
+    ],
+)
+async def test_config_flow_errors(hass: HomeAssistant, aioclient_mock, url, token, status, error) -> None:
+    mock_relay(aioclient_mock, status=status)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_RELAY_URL: url, CONF_TOKEN: token})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+
+
+async def test_entities_follow_each_clocks_hardware(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+
+    light = hass.states.get("light.living_room_leds")
+    assert light.state == "on"
+    assert light.attributes["effect"] == "Aurora"
+    assert light.attributes["rgb_color"] == (255, 110, 20)
+    assert "Aurora" in light.attributes["effect_list"]
+    assert hass.states.get("switch.living_room_tubes").state == "on"
+    assert hass.states.get("number.living_room_tube_brightness").state == "80"
+    assert hass.states.get("sensor.living_room_temperature").state == "21.5"
+    assert hass.states.get("binary_sensor.living_room_occupancy").state == "on"
+    assert hass.states.get("sensor.living_room_pressure") is None, "no pressure sensor on this clock"
+
+    # cf4: no radar, PWM LEDs, offline.
+    assert hass.states.get("switch.bedroom_wake_on_motion") is None
+    assert hass.states.get("binary_sensor.bedroom_motion") is None
+    assert hass.states.get("light.bedroom_leds").state == "unavailable"
+    assert hass.states.get("binary_sensor.bedroom_online").state == "off"
+
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, CF6["uid"])})
+    assert device.name == "Living room" and device.sw_version == "cf6-stable-20261130-r1"
+
+
+async def test_light_commands_and_optimistic_state(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    await hass.services.async_call(
+        "light", "turn_on", {ATTR_ENTITY_ID: "light.living_room_leds", "effect": "Rainbow", "rgb_color": (0, 0, 255)}, blocking=True
+    )
+    sent = commands(aioclient_mock)[-1]
+    assert sent == {
+        "commandType": "applySettings",
+        "payload": {"lighting_enabled": True, "lighting_red": 0, "lighting_green": 0, "lighting_blue": 255, "lighting_mode": 2},
+    }
+    light = hass.states.get("light.living_room_leds")
+    assert light.attributes["effect"] == "Rainbow", "shown at once, before the clock reports"
+
+    await hass.services.async_call("light", "turn_off", {ATTR_ENTITY_ID: "light.living_room_leds"}, blocking=True)
+    assert commands(aioclient_mock)[-1]["payload"] == {"lighting_enabled": False}
+    assert hass.states.get("light.living_room_leds").state == "off"
+
+
+async def test_tubes_brightness_and_buttons(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: "switch.living_room_tubes"}, blocking=True)
+    assert commands(aioclient_mock)[-1] == {"commandType": "displayOn", "payload": {"enabled": False}}
+    assert hass.states.get("switch.living_room_tubes").state == "off"
+
+    await hass.services.async_call(
+        "number", "set_value", {ATTR_ENTITY_ID: "number.living_room_tube_brightness", "value": 55}, blocking=True
+    )
+    assert commands(aioclient_mock)[-1] == {"commandType": "setBrightness", "payload": {"value": 55}}
+
+    await hass.services.async_call("button", "press", {ATTR_ENTITY_ID: "button.living_room_cathode_protection"}, blocking=True)
+    assert commands(aioclient_mock)[-1] == {"commandType": "cathodeProtect", "payload": {}}
+
+
+async def test_a_refused_command_is_reported(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(
+        f"{RELAY}/v1/integration/devices/{CF6['uid']}/commands",
+        status=403,
+        json={"error": "integration_command_not_allowed"},
+    )
+    with pytest.raises(HomeAssistantError, match="may not send"):
+        await hass.services.async_call("button", "press", {ATTR_ENTITY_ID: "button.living_room_sync_time"}, blocking=True)
+
+
+async def test_a_revoked_token_asks_for_a_new_one(hass: HomeAssistant, aioclient_mock) -> None:
+    mock_relay(aioclient_mock, status=401)
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_RELAY_URL: RELAY, CONF_TOKEN: TOKEN}, unique_id="x")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    flows = hass.config_entries.flow.async_progress()
+    assert any(flow["context"]["source"] == "reauth" for flow in flows)
+
+
+async def test_show_message_service(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, CF6["uid"])})
+    await hass.services.async_call(
+        DOMAIN, "show_message", {"device_id": [device.id], "text": "Door bell", "seconds": 8}, blocking=True
+    )
+    assert commands(aioclient_mock)[-1] == {"commandType": "showMessage", "payload": {"text": "Door bell", "seconds": 8}}

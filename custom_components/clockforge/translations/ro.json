@@ -1,0 +1,76 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectare la releul ClockForge",
+        "description": "Creează un token de acces în consola releului (Integrations) și lipește-l aici. Home Assistant vede apoi ceasurile acelui cont, oriunde ar fi.",
+        "data": {
+          "relay_url": "Adresa releului",
+          "token": "Token de acces"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Token ClockForge nou",
+        "description": "Releul a refuzat token-ul (probabil a fost revocat). Creează unul nou în consola releului și lipește-l aici.",
+        "data": {
+          "token": "Token de acces"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Releul nu răspunde. Verifică adresa și că Home Assistant are acces la internet.",
+      "invalid_auth": "Releul a refuzat acest token.",
+      "invalid_token_format": "Nu e un token ClockForge (încep cu cfi_).",
+      "https_required": "Adresa releului trebuie să înceapă cu https://."
+    },
+    "abort": {
+      "already_configured": "Acest token e deja configurat.",
+      "reauth_successful": "Token-ul nou funcționează.",
+      "reauth_failed": "Nu găsesc configurarea ClockForge de actualizat."
+    }
+  },
+  "entity": {
+    "light": { "leds": { "name": "LED-uri" } },
+    "switch": {
+      "tubes": { "name": "Tuburi" },
+      "wake_on_motion": { "name": "Trezire la mișcare" }
+    },
+    "number": {
+      "tube_brightness": { "name": "Luminozitate tuburi" },
+      "sleep_after": { "name": "Adoarme după (fără mișcare)" }
+    },
+    "sensor": {
+      "temperature": { "name": "Temperatură" },
+      "humidity": { "name": "Umiditate" },
+      "pressure": { "name": "Presiune" },
+      "illuminance": { "name": "Lumină" },
+      "outdoor_temperature": { "name": "Temperatură afară" },
+      "outdoor_humidity": { "name": "Umiditate afară" },
+      "wifi_signal": { "name": "Semnal Wi-Fi" },
+      "uptime": { "name": "Timp de funcționare" },
+      "firmware": { "name": "Firmware" },
+      "last_seen": { "name": "Ultimul raport" }
+    },
+    "binary_sensor": {
+      "online": { "name": "Online" },
+      "motion": { "name": "Mișcare" },
+      "occupancy": { "name": "Prezență" }
+    },
+    "button": {
+      "cathode_protection": { "name": "Protecția catozilor" },
+      "sync_time": { "name": "Sincronizează ora" },
+      "stop_alarm": { "name": "Oprește alarma" }
+    }
+  },
+  "services": {
+    "show_message": {
+      "name": "Afișează mesaj",
+      "description": "Arată un text scurt pe ceasurile care pot afișa litere (VFD; tuburile nixie arată doar cifre).",
+      "fields": {
+        "device_id": { "name": "Ceasuri", "description": "Ceasurile pe care apare." },
+        "text": { "name": "Text", "description": "Până la 64 de caractere simple." },
+        "seconds": { "name": "Secunde", "description": "Cât rămâne afișat." }
+      }
+    }
+  }
+}

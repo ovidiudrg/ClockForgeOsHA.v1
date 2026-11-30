@@ -1,0 +1,76 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the ClockForge relay",
+        "description": "Create an access token in the relay console (Integrations) and paste it here. Home Assistant then sees the clocks of that account, wherever they are.",
+        "data": {
+          "relay_url": "Relay address",
+          "token": "Access token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New ClockForge token",
+        "description": "The relay refused the token (it was probably revoked). Create a new one in the relay console and paste it here.",
+        "data": {
+          "token": "Access token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the relay. Check the address and that this Home Assistant has internet access.",
+      "invalid_auth": "The relay refused this token.",
+      "invalid_token_format": "That is not a ClockForge access token (they start with cfi_).",
+      "https_required": "The relay address must start with https://."
+    },
+    "abort": {
+      "already_configured": "This token is already set up.",
+      "reauth_successful": "The new token works.",
+      "reauth_failed": "Could not find the ClockForge entry to update."
+    }
+  },
+  "entity": {
+    "light": { "leds": { "name": "LEDs" } },
+    "switch": {
+      "tubes": { "name": "Tubes" },
+      "wake_on_motion": { "name": "Wake on motion" }
+    },
+    "number": {
+      "tube_brightness": { "name": "Tube brightness" },
+      "sleep_after": { "name": "Sleep after no motion" }
+    },
+    "sensor": {
+      "temperature": { "name": "Temperature" },
+      "humidity": { "name": "Humidity" },
+      "pressure": { "name": "Pressure" },
+      "illuminance": { "name": "Illuminance" },
+      "outdoor_temperature": { "name": "Outdoor temperature" },
+      "outdoor_humidity": { "name": "Outdoor humidity" },
+      "wifi_signal": { "name": "Wi-Fi signal" },
+      "uptime": { "name": "Uptime" },
+      "firmware": { "name": "Firmware" },
+      "last_seen": { "name": "Last report" }
+    },
+    "binary_sensor": {
+      "online": { "name": "Online" },
+      "motion": { "name": "Motion" },
+      "occupancy": { "name": "Occupancy" }
+    },
+    "button": {
+      "cathode_protection": { "name": "Cathode protection" },
+      "sync_time": { "name": "Sync time" },
+      "stop_alarm": { "name": "Stop alarm" }
+    }
+  },
+  "services": {
+    "show_message": {
+      "name": "Show message",
+      "description": "Shows a short text on clocks that can show letters (VFD clocks; nixie tubes show only digits).",
+      "fields": {
+        "device_id": { "name": "Clocks", "description": "The clocks that show it." },
+        "text": { "name": "Text", "description": "Up to 64 plain characters." },
+        "seconds": { "name": "Seconds", "description": "How long it stays on." }
+      }
+    }
+  }
+}
