@@ -90,3 +90,23 @@ def test_a_newer_override_replaces_the_older_one_for_the_same_value():
     overrides.set("cf6", "lighting", "mode", 2, now=10.0)
     overrides.set("cf6", "lighting", "mode", 15, now=11.0)
     assert overrides.apply(devices, now=12.0, reports={})["cf6"]["lighting"]["mode"] == 15
+
+
+def test_show_payload_lights_and_celebration():
+    assert model.show_payload(show="lights", at_epoch_ms=1764590003000, effect=15) == {
+        "show": "lights",
+        "at": 1764590003000,
+        "seconds": 30,
+        "tubes": True,
+        "effect": 15,
+    }
+    celebration = model.show_payload(show="celebration", at_epoch_ms=5, seconds=999, tubes=False)
+    assert celebration == {"show": "celebration", "at": 5, "seconds": 300, "tubes": False}, "seconds clamped, no effect"
+    assert model.show_payload(show="celebration", at_epoch_ms=5, seconds=1)["seconds"] == 5
+
+
+def test_show_payload_refuses_unknown_show_and_a_light_show_without_effect():
+    with pytest.raises(ValueError, match="unknown_show"):
+        model.show_payload(show="party", at_epoch_ms=0)
+    with pytest.raises(ValueError, match="effect_required"):
+        model.show_payload(show="lights", at_epoch_ms=0)

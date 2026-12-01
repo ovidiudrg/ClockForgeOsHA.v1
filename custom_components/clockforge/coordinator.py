@@ -23,6 +23,8 @@ REFUSAL_TEXT = {
     "integration_command_not_allowed": "Home Assistant may not send this command.",
     "integration_setting_not_allowed": "Home Assistant may not change this setting.",
     "invalid_showMessage_payload": "The message must be 1-64 plain characters.",
+    "invalid_notify_payload": "The notification has a value the clock cannot show.",
+    "invalid_playShow_payload": "The show has a value the clock cannot play.",
     "rate_limited": "Too many requests to the relay; try again in a minute.",
 }
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
@@ -12,20 +14,27 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 
 from .api import RelayClient
 from .const import (
     ATTR_BEEPS,
     ATTR_COLOR,
+    ATTR_EFFECT,
     ATTR_PULSES,
     ATTR_SECONDS,
+    ATTR_SHOW,
+    ATTR_START_AT,
+    ATTR_START_IN,
     ATTR_TEXT,
     ATTR_TUBES,
     CONF_RELAY_URL,
     CONF_TOKEN,
+    DEFAULT_SHOW_START_IN,
     DOMAIN,
     PLATFORMS,
     SERVICE_NOTIFY,
+    SERVICE_PLAY_SHOW,
     SERVICE_SHOW_MESSAGE,
 )
 from .coordinator import ClockForgeCoordinator
@@ -34,8 +43,13 @@ from .model import (
     MAX_MESSAGE_SECONDS,
     MAX_NOTIFY_BEEPS,
     MAX_NOTIFY_PULSES,
+    MAX_SHOW_SECONDS,
+    MIN_SHOW_SECONDS,
+    SHOWS,
+    effect_id,
     message_payload,
     notify_payload,
+    show_payload,
 )
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -64,15 +78,78 @@ NOTIFY_SCHEMA = vol.Schema(
 )
 
 
-async def _send_to_devices(hass: HomeAssistant, device_ids: list[str], command: str, payload: dict) -> None:
+# The clocks refuse a show more than a day ahead (Show.cpp).
+MAX_SHOW_START_AHEAD = timedelta(hours=24)
+
+PLAY_SHOW_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
+        vol.Required(ATTR_SHOW): vol.In(SHOWS),
+        vol.Optional(ATTR_EFFECT): cv.string,
+        vol.Optional(ATTR_SECONDS, default=30): vol.All(
+            vol.Coerce(int), vol.Range(min=MIN_SHOW_SECONDS, max=MAX_SHOW_SECONDS)
+        ),
+        vol.Optional(ATTR_TUBES, default=True): cv.boolean,
+        vol.Exclusive(ATTR_START_IN, "start"): vol.All(vol.Coerce(int), vol.Range(min=0, max=86400)),
+        vol.Exclusive(ATTR_START_AT, "start"): cv.datetime,
+    }
+)
+
+
+def _resolve_devices(hass: HomeAssistant, device_ids: list[str]) -> list[tuple[ClockForgeCoordinator, str]]:
+    """Every chosen device as (coordinator, clock uid); refuses the call if one is not a clock."""
     registry = dr.async_get(hass)
+    resolved = []
     for device_id in device_ids:
         device = registry.async_get(device_id)
         uid = next((ident for domain, ident in device.identifiers if domain == DOMAIN), None) if device else None
         coordinator = _coordinator_for(hass, device)
         if uid is None or coordinator is None:
             raise ServiceValidationError(f"{device_id} is not a ClockForge clock")
+        resolved.append((coordinator, uid))
+    return resolved
+
+
+async def _send_to_devices(hass: HomeAssistant, device_ids: list[str], command: str, payload: dict) -> None:
+    for coordinator, uid in _resolve_devices(hass, device_ids):
         await coordinator.async_command(uid, command, payload)
+
+
+def _show_start(data: dict) -> datetime:
+    """When the show starts (UTC): `start_at` (HA's time zone if it has none) or now + `start_in`."""
+    now = dt_util.utcnow()
+    start_at = data.get(ATTR_START_AT)
+    if start_at is None:
+        return now + timedelta(seconds=data.get(ATTR_START_IN, DEFAULT_SHOW_START_IN))
+    if start_at.tzinfo is None:
+        start_at = start_at.replace(tzinfo=dt_util.get_default_time_zone())
+    start = dt_util.as_utc(start_at)
+    if start < now:
+        raise ServiceValidationError("The start time has already passed")
+    if start - now > MAX_SHOW_START_AHEAD:
+        raise ServiceValidationError("The start time must be within the next 24 hours")
+    return start
+
+
+def _show_payloads(clocks: list[tuple[ClockForgeCoordinator, str]], data: dict, at_ms: int) -> list[tuple]:
+    """One playShow per clock, all checked before any is sent, so a bad pick starts no clock."""
+    show = data[ATTR_SHOW]
+    label = data.get(ATTR_EFFECT)
+    if show == "lights" and not label:
+        raise ServiceValidationError("A light show needs an effect")
+    payloads = []
+    for coordinator, uid in clocks:
+        device = (coordinator.data or {}).get(uid, {})
+        effect = None
+        if show == "lights":
+            effect = effect_id(label, device.get("profile"))
+            if effect is None:
+                raise ServiceValidationError(f"{device.get('name', uid)} cannot play the effect {label}")
+        payload = show_payload(
+            show=show, at_epoch_ms=at_ms, effect=effect, seconds=data[ATTR_SECONDS], tubes=data[ATTR_TUBES]
+        )
+        payloads.append((coordinator, uid, payload))
+    return payloads
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -94,6 +171,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
         await _send_to_devices(hass, call.data[ATTR_DEVICE_ID], "notify", payload)
 
+    async def play_show(call: ServiceCall) -> None:
+        clocks = _resolve_devices(hass, call.data[ATTR_DEVICE_ID])
+        # One start time for every clock; each starts on its own NTP time.
+        at_ms = int(_show_start(call.data).timestamp() * 1000)
+        for coordinator, uid, payload in _show_payloads(clocks, call.data, at_ms):
+            await coordinator.async_command(uid, "playShow", payload)
+
+    hass.services.async_register(DOMAIN, SERVICE_PLAY_SHOW, play_show, schema=PLAY_SHOW_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SHOW_MESSAGE, show_message, schema=SHOW_MESSAGE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_NOTIFY, notify, schema=NOTIFY_SCHEMA)
     return True

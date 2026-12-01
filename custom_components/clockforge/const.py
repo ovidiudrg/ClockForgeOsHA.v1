@@ -12,6 +12,13 @@ SCAN_INTERVAL = timedelta(seconds=30)
 
 SERVICE_SHOW_MESSAGE = "show_message"
 SERVICE_NOTIFY = "notify"
+SERVICE_PLAY_SHOW = "play_show"
+ATTR_SHOW = "show"
+ATTR_EFFECT = "effect"
+ATTR_START_IN = "start_in"
+ATTR_START_AT = "start_at"
+# Enough for the command to reach every clock through the relay before the start.
+DEFAULT_SHOW_START_IN = 3
 ATTR_TEXT = "text"
 ATTR_SECONDS = "seconds"
 ATTR_COLOR = "color"

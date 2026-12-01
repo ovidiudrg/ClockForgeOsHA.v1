@@ -158,6 +158,48 @@
           "description": "Cât rămâne afișat."
         }
       }
+    },
+    "play_show": {
+      "name": "Pornește un show",
+      "description": "Pornește un joc de lumini sau o sărbătoare pe mai multe ceasuri în același moment: fiecare ceas îl pornește după ora sa de pe internet.",
+      "fields": {
+        "device_id": {
+          "name": "Ceasuri",
+          "description": "Ceasurile care îl joacă."
+        },
+        "show": {
+          "name": "Show",
+          "description": "O sărbătoare (tuburi și LED-uri, ca de Revelion) sau un efect LED."
+        },
+        "effect": {
+          "name": "Efect",
+          "description": "Pentru jocul de lumini: efectul LED (fiecare ceas trebuie să-l aibă)."
+        },
+        "seconds": {
+          "name": "Secunde",
+          "description": "Cât durează (5-300)."
+        },
+        "tubes": {
+          "name": "Rulează tuburile",
+          "description": "Joc de lumini: rulează și tuburile la pornire."
+        },
+        "start_in": {
+          "name": "Pornește peste",
+          "description": "Secunde de acum (implicit 3, cât să ajungă comanda la toate ceasurile)."
+        },
+        "start_at": {
+          "name": "Pornește la",
+          "description": "Sau o oră în următoarele 24 de ore."
+        }
+      }
+    }
+  },
+  "selector": {
+    "show": {
+      "options": {
+        "celebration": "Sărbătoare",
+        "lights": "Joc de lumini"
+      }
     }
   }
 }

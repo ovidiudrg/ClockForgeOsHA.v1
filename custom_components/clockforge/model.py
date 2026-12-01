@@ -129,6 +129,30 @@ def notify_payload(
     return payload
 
 
+SHOWS = ("celebration", "lights")
+MIN_SHOW_SECONDS = 5
+MAX_SHOW_SECONDS = 300
+
+
+def show_payload(
+    *, show: str, at_epoch_ms: int, effect: int | None = None, seconds: int = 30, tubes: bool = True
+) -> dict[str, Any]:
+    """The relay's "playShow" command: every clock starts it at `at_epoch_ms` on its own NTP clock."""
+    if show not in SHOWS:
+        raise ValueError("unknown_show")
+    payload: dict[str, Any] = {
+        "show": show,
+        "at": int(at_epoch_ms),
+        "seconds": clamp(seconds, MIN_SHOW_SECONDS, MAX_SHOW_SECONDS),
+        "tubes": bool(tubes),
+    }
+    if show == "lights":
+        if effect is None:
+            raise ValueError("effect_required")
+        payload["effect"] = effect
+    return payload
+
+
 @dataclass(frozen=True)
 class _Override:
     section: str

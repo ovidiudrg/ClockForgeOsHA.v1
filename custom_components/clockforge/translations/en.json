@@ -158,6 +158,48 @@
           "description": "How long it stays on."
         }
       }
+    },
+    "play_show": {
+      "name": "Play show",
+      "description": "Starts a light show or a celebration on several clocks at the same moment: each clock starts it on its own internet time.",
+      "fields": {
+        "device_id": {
+          "name": "Clocks",
+          "description": "The clocks that play it."
+        },
+        "show": {
+          "name": "Show",
+          "description": "A celebration (tubes and LEDs, like New Year) or an LED effect."
+        },
+        "effect": {
+          "name": "Effect",
+          "description": "For a light show: the LED effect (each clock must support it)."
+        },
+        "seconds": {
+          "name": "Seconds",
+          "description": "How long it plays (5-300)."
+        },
+        "tubes": {
+          "name": "Roll the tubes",
+          "description": "Light show: also roll the tubes when it starts."
+        },
+        "start_in": {
+          "name": "Start in",
+          "description": "Seconds from now (default 3, enough for the command to reach every clock)."
+        },
+        "start_at": {
+          "name": "Start at",
+          "description": "Or a time within the next 24 hours."
+        }
+      }
+    }
+  },
+  "selector": {
+    "show": {
+      "options": {
+        "celebration": "Celebration",
+        "lights": "Light show"
+      }
     }
   }
 }

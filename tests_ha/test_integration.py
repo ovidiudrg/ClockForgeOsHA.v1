@@ -214,3 +214,57 @@ async def test_show_message_service(hass: HomeAssistant, aioclient_mock) -> None
         DOMAIN, "show_message", {"device_id": [device.id], "text": "Door bell", "seconds": 8}, blocking=True
     )
     assert commands(aioclient_mock)[-1] == {"commandType": "showMessage", "payload": {"text": "Door bell", "seconds": 8}}
+
+
+async def test_play_show_starts_every_clock_at_the_same_moment(hass: HomeAssistant, aioclient_mock) -> None:
+    import time
+
+    await setup_entry(hass, aioclient_mock)
+    registry = dr.async_get(hass)
+    cf6 = registry.async_get_device(identifiers={(DOMAIN, CF6["uid"])})
+    cf4 = registry.async_get_device(identifiers={(DOMAIN, CF4["uid"])})
+    before = int(time.time() * 1000)
+    await hass.services.async_call(
+        DOMAIN,
+        "play_show",
+        {"device_id": [cf6.id, cf4.id], "show": "lights", "effect": "Rainbow", "seconds": 60, "start_in": 10},
+        blocking=True,
+    )
+    sent = commands(aioclient_mock)[-2:]
+    assert [c["commandType"] for c in sent] == ["playShow", "playShow"]
+    assert sent[0]["payload"] == sent[1]["payload"], "same effect, same start on both clocks"
+    payload = sent[0]["payload"]
+    assert payload["effect"] == 2 and payload["seconds"] == 60 and payload["show"] == "lights"
+    assert before + 9000 <= payload["at"] <= int(time.time() * 1000) + 11000
+
+
+async def test_play_show_refuses_an_effect_one_clock_lacks(hass: HomeAssistant, aioclient_mock) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    await setup_entry(hass, aioclient_mock)
+    registry = dr.async_get(hass)
+    cf6 = registry.async_get_device(identifiers={(DOMAIN, CF6["uid"])})
+    cf4 = registry.async_get_device(identifiers={(DOMAIN, CF4["uid"])})
+    count = len(commands(aioclient_mock))
+    with pytest.raises(ServiceValidationError, match="Bedroom"):
+        await hass.services.async_call(
+            DOMAIN, "play_show", {"device_id": [cf6.id, cf4.id], "show": "lights", "effect": "Aurora"}, blocking=True
+        )
+    with pytest.raises(ServiceValidationError, match="needs an effect"):
+        await hass.services.async_call(DOMAIN, "play_show", {"device_id": [cf6.id], "show": "lights"}, blocking=True)
+    with pytest.raises(ServiceValidationError, match="passed"):
+        await hass.services.async_call(
+            DOMAIN,
+            "play_show",
+            {"device_id": [cf6.id], "show": "celebration", "start_at": "2020-01-01 10:00:00"},
+            blocking=True,
+        )
+    assert len(commands(aioclient_mock)) == count, "nothing sent to any clock"
+
+
+async def test_play_show_celebration(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    cf4 = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, CF4["uid"])})
+    await hass.services.async_call(DOMAIN, "play_show", {"device_id": [cf4.id], "show": "celebration"}, blocking=True)
+    payload = commands(aioclient_mock)[-1]["payload"]
+    assert "effect" not in payload and payload["show"] == "celebration" and payload["seconds"] == 30

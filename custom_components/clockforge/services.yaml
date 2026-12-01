@@ -58,3 +58,66 @@ show_message:
           min: 1
           max: 600
           unit_of_measurement: s
+play_show:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: clockforge
+          multiple: true
+    show:
+      required: true
+      default: lights
+      selector:
+        select:
+          translation_key: show
+          options:
+            - celebration
+            - lights
+    effect:
+      required: false
+      example: "Aurora"
+      selector:
+        select:
+          options:
+            - "Static"
+            - "Rainbow"
+            - "Heartbeat"
+            - "KITT"
+            - "Sparkle"
+            - "Flow"
+            - "Random"
+            - "Fireworks"
+            - "Breath"
+            - "Candle"
+            - "Twinkle Warm"
+            - "Sunrise"
+            - "Comet"
+            - "Prism Chase"
+            - "Aurora"
+            - "Velvet Glow"
+            - "Weather mood"
+    seconds:
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 300
+          unit_of_measurement: s
+    tubes:
+      default: true
+      selector:
+        boolean:
+    start_in:
+      required: false
+      default: 3
+      selector:
+        number:
+          min: 0
+          max: 86400
+          unit_of_measurement: s
+    start_at:
+      required: false
+      selector:
+        datetime:
