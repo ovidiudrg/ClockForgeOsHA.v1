@@ -104,6 +104,11 @@
       "stop_alarm": {
         "name": "Stop alarm"
       }
+    },
+    "select": {
+      "led_effect": {
+        "name": "LED effect"
+      }
     }
   },
   "services": {

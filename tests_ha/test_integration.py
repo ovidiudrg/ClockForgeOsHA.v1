@@ -138,6 +138,23 @@ async def test_light_commands_and_optimistic_state(hass: HomeAssistant, aioclien
     assert hass.states.get("light.living_room_leds").state == "off"
 
 
+async def test_led_effect_list(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    effect = hass.states.get("select.living_room_led_effect")
+    assert effect.state == "Aurora"
+    assert "Rainbow" in effect.attributes["options"] and "Weather mood" in effect.attributes["options"]
+
+    await hass.services.async_call(
+        "select", "select_option", {ATTR_ENTITY_ID: "select.living_room_led_effect", "option": "Rainbow"}, blocking=True
+    )
+    assert commands(aioclient_mock)[-1] == {
+        "commandType": "applySettings",
+        "payload": {"lighting_enabled": True, "lighting_mode": 2},
+    }
+    assert hass.states.get("select.living_room_led_effect").state == "Rainbow", "shown at once"
+    assert hass.states.get("light.living_room_leds").attributes["effect"] == "Rainbow", "the light follows"
+
+
 async def test_tubes_brightness_and_buttons(hass: HomeAssistant, aioclient_mock) -> None:
     await setup_entry(hass, aioclient_mock)
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: "switch.living_room_tubes"}, blocking=True)

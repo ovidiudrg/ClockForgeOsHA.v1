@@ -26,4 +26,4 @@ ATTR_PULSES = "pulses"
 ATTR_TUBES = "tubes"
 ATTR_BEEPS = "beeps"
 
-PLATFORMS = ["binary_sensor", "button", "light", "number", "sensor", "switch"]
+PLATFORMS = ["binary_sensor", "button", "light", "number", "select", "sensor", "switch"]

@@ -104,6 +104,11 @@
       "stop_alarm": {
         "name": "Oprește alarma"
       }
+    },
+    "select": {
+      "led_effect": {
+        "name": "Efect LED-uri"
+      }
     }
   },
   "services": {
