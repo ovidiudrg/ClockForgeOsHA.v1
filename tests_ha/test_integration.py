@@ -325,3 +325,22 @@ async def test_party_on_music_switch(hass: HomeAssistant, aioclient_mock) -> Non
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: "switch.living_room_party_on_music"}, blocking=True)
     assert commands(aioclient_mock)[-1] == {"commandType": "applySettings", "payload": {"extras_party_auto_enabled": False}}
     assert hass.states.get("switch.living_room_party_on_music").state == "off", "shown at once"
+
+
+async def test_tube_brightness_follows_the_setting_in_use(hass: HomeAssistant, aioclient_mock) -> None:
+    cf6 = copy.deepcopy(CF6)
+    cf6["display"].update({"activeBrightness": 18, "brightnessSlot": "night"})
+    mock_relay(aioclient_mock, devices=[cf6, CF4])
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_RELAY_URL: RELAY, CONF_TOKEN: TOKEN})
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    tubes = hass.states.get("number.living_room_tube_brightness")
+    assert tubes.state == "18", "the night level in use, not the manual 80"
+    assert tubes.attributes["setting"] == "night"
+    await hass.services.async_call(
+        "number", "set_value", {ATTR_ENTITY_ID: "number.living_room_tube_brightness", "value": 30}, blocking=True
+    )
+    assert commands(aioclient_mock)[-1] == {"commandType": "setTubeBrightness", "payload": {"value": 30}}
+    assert hass.states.get("number.living_room_tube_brightness").state == "30", "shown at once"

@@ -56,7 +56,17 @@
     },
     "number": {
       "tube_brightness": {
-        "name": "Tube brightness"
+        "name": "Tube brightness",
+        "state_attributes": {
+          "setting": {
+            "name": "Setting",
+            "state": {
+              "night": "Night",
+              "day": "Day",
+              "manual": "Manual"
+            }
+          }
+        }
       },
       "sleep_after": {
         "name": "Sleep after no motion"

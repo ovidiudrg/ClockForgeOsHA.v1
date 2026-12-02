@@ -56,7 +56,17 @@
     },
     "number": {
       "tube_brightness": {
-        "name": "Luminozitate tuburi"
+        "name": "Luminozitate tuburi",
+        "state_attributes": {
+          "setting": {
+            "name": "Setare",
+            "state": {
+              "night": "Noapte",
+              "day": "Zi",
+              "manual": "Manuală"
+            }
+          }
+        }
       },
       "sleep_after": {
         "name": "Adoarme după (fără mișcare)"

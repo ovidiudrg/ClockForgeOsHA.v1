@@ -19,7 +19,7 @@ services for notifications, messages and synchronised light shows, and its own d
 |---|---|
 | **LEDs** (light) | On/off, colour, brightness and the clock's effects. NeoPixel clocks get all of them, PWM clocks such as cf4 the ones their LEDs can show. |
 | **LED effect** (select) | The same effects as a list of their own, for the device page and dashboards; picking one turns the LEDs on with it. |
-| **Tubes** (switch) and **Tube brightness** (number) | The tubes on/off and their brightness. |
+| **Tubes** (switch) and **Tube brightness** (number) | The tubes on/off and the brightness in use: with the clock's auto night mode the night or the day level, whichever is on now (attribute `setting`), else the manual one. Day and night never exceed the manual brightness set on the clock. |
 | **Party on music** (switch) | Clocks with a microphone: the LEDs follow music with a steady beat. Attributes `playing` and `bpm` say when a party is on now. |
 | **Wake on motion** (switch), **Sleep after no motion** (number), **Motion**, **Occupancy** | Clocks with a radar. |
 | **Temperature / Humidity / Pressure / Illuminance** | The room sensors the clock has. |
@@ -64,7 +64,8 @@ The integration brings its own card; nothing to install or add under *Resources*
 - **Round buttons** beside the name: tubes, LEDs and, on clocks with a microphone, party on music.
   The party button pulses while a party is on, and the subtitle reads *Party · 124 BPM*.
 - **Effect**: a menu of the clock's effects, the current one ticked.
-- **Brightness**: LEDs and tubes, side by side; drag, click, or use the arrow keys.
+- **Brightness**: LEDs and tubes, side by side; drag, click, or use the arrow keys. The tubes slider
+  says which level it sets (*Tubes · night* / *Tubes · day*) when the clock uses auto night mode.
 - **Readings**: temperature, humidity and motion, when the clock has them.
 
 In YAML:

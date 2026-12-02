@@ -467,6 +467,9 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.slTubes.classList.toggle("hidden", !tb);
       e.slTubes.style.setProperty("--cf-c", rgbVar(vfd ? [61, 240, 208] : TUBE_AMBER));
       const tbUsable = Boolean(tb && tb.state !== "unavailable");
+      // With auto night mode the slider sets the night or the day level, whichever is in use now.
+      const setting = tb && tb.attributes.setting;
+      e.slTubes.querySelector(".label").textContent = setting === "night" || setting === "day" ? `Tubes · ${setting}` : "Tubes";
       e.slTubes.classList.toggle("off", !tbUsable);
       if (tbUsable && !e.slTubes._dragging) {
         e.slTubes._show(percentOf(tb.state, Number(tb.attributes.min ?? 10), Number(tb.attributes.max ?? 100)));
