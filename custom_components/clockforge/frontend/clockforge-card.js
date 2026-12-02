@@ -89,7 +89,7 @@ export function percentOf(value, min, max) {
 const STYLE = `
   :host { --cf-radius: 12px; --cf-tint: rgba(var(--rgb-primary-text-color, 225, 225, 225), 0.06); }
   ha-card { overflow: visible; }
-  .wrap { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .wrap { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 
   .head { display: flex; align-items: center; gap: 12px; }
   .badge { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
@@ -102,12 +102,12 @@ const STYLE = `
   .live { width: 7px; height: 7px; border-radius: 50%; background: var(--disabled-color, #777); flex: none; }
   .live.on { background: var(--success-color, #43a047); box-shadow: 0 0 6px var(--success-color, #43a047); }
 
-  .display { position: relative; border-radius: 14px; padding: 18px 12px 22px; cursor: pointer; outline: none;
+  .display { position: relative; border-radius: 14px; padding: 14px 10px 18px; cursor: pointer; outline: none;
     background: radial-gradient(120% 140% at 50% 0%, #1d140d 0%, #0b0806 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.04), inset 0 -20px 40px rgba(0,0,0,.5); }
   .display:focus-visible { box-shadow: 0 0 0 2px var(--primary-color); }
   .vfd.display { background: radial-gradient(120% 140% at 50% 0%, #0c1716 0%, #040807 70%); }
   .tubes { position: relative; z-index: 1; display: flex; justify-content: center; align-items: stretch; gap: 2.2%; }
-  .tube { position: relative; flex: 0 1 46px; aspect-ratio: 0.58; border-radius: 40% 40% 14% 14% / 22% 22% 7% 7%;
+  .tube { position: relative; flex: 0 1 40px; aspect-ratio: 0.58; border-radius: 40% 40% 14% 14% / 22% 22% 7% 7%;
     background:
       linear-gradient(90deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,0) 22%, rgba(255,255,255,0) 78%, rgba(255,255,255,.05) 100%),
       repeating-linear-gradient(0deg, rgba(255,220,180,.035) 0 1px, transparent 1px 4px),
@@ -115,7 +115,7 @@ const STYLE = `
       linear-gradient(#1a120b, #0e0906);
     border: 1px solid rgba(255,190,130,.12); box-shadow: inset 0 0 12px rgba(0,0,0,.6); }
   .tube span { position: absolute; inset: 0; display: grid; place-items: center;
-    font: 300 clamp(26px, 8.5vw, 46px)/1 "Roboto", "Segoe UI", sans-serif; }
+    font: 300 clamp(24px, 7.5vw, 40px)/1 "Roboto", "Segoe UI", sans-serif; }
   .ghost { color: rgba(255, 150, 70, 0.07); }
   .digit { color: transparent; transition: color .25s, text-shadow .25s; }
   .lit .digit { color: #ffd2a0;
@@ -136,33 +136,29 @@ const STYLE = `
     background: rgb(var(--cf-led)); opacity: 0; transition: opacity .4s; }
   .ledline.on { opacity: .9; }
 
-  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .ctl { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px; border: none; border-radius: var(--cf-radius);
-    background: var(--cf-tint); color: var(--primary-text-color); font: inherit; text-align: left; cursor: pointer; transition: background .2s; }
-  .ctl ha-icon { --mdc-icon-size: 22px; color: var(--secondary-text-color); transition: color .2s; }
-  .ctl .t { display: flex; flex-direction: column; line-height: 17px; }
-  .ctl .t b { font-size: 14px; font-weight: 500; }
-  .ctl .t small { font-size: 12px; color: var(--secondary-text-color); }
-  .ctl.on { background: rgba(var(--cf-c), .18); }
-  .ctl.on ha-icon { color: rgb(var(--cf-c)); }
-  .ctl:disabled { opacity: .45; cursor: default; }
+  .hbtn { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border: none; border-radius: 50%;
+    background: var(--cf-tint); color: var(--secondary-text-color); cursor: pointer; transition: background .2s, color .2s; }
+  .hbtn ha-icon { --mdc-icon-size: 20px; }
+  .hbtn.on { background: rgba(var(--cf-c), .2); color: rgb(var(--cf-c)); }
+  .hbtn:disabled { opacity: .45; cursor: default; }
+  .hbtn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-color); }
+  .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-  .slider { position: relative; height: 42px; border-radius: var(--cf-radius); background: var(--cf-tint); overflow: hidden;
+  .slider { position: relative; height: 40px; border-radius: var(--cf-radius); background: var(--cf-tint); overflow: hidden;
     cursor: pointer; touch-action: none; outline: none; user-select: none; }
   .slider:focus-visible { box-shadow: 0 0 0 2px var(--primary-color); }
-  .slider .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(var(--cf-c), .32); transition: width .15s; }
-  .slider .fill::after { content: ""; position: absolute; right: 6px; top: 11px; bottom: 11px; width: 3px; border-radius: 2px; background: rgb(var(--cf-c)); }
+  .slider .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(var(--cf-c), .32);
+    box-shadow: inset -2px 0 0 rgba(var(--cf-c), .9); transition: width .15s; }
   .slider .row { position: relative; display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 12px; font-size: 14px; }
   .slider ha-icon { --mdc-icon-size: 20px; color: rgb(var(--cf-c)); }
   .slider .label { flex: 1; color: var(--primary-text-color); }
   .slider .value { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
   .slider.off { opacity: .45; cursor: default; }
   .slider.dim .fill { background: rgba(var(--rgb-primary-text-color, 225, 225, 225), .10); }
-  .slider.dim .fill::after { background: var(--secondary-text-color); }
   .slider.dim ha-icon { color: var(--secondary-text-color); }
 
   .effect { position: relative; }
-  .select { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 12px; border: none;
+  .select { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border: none;
     border-radius: var(--cf-radius); background: var(--cf-tint); color: var(--primary-text-color); font: inherit; cursor: pointer; }
   .select:disabled { opacity: .45; cursor: default; }
   .select:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-color); }
@@ -194,6 +190,8 @@ const HTML = `
     <div class="head">
       <div class="badge"><ha-icon icon="mdi:clock-digital"></ha-icon></div>
       <div class="titles"><div class="name"></div><div class="sub"><span class="live"></span><span class="subtext"></span></div></div>
+      <button class="hbtn c-tubes" aria-label="Tubes"><ha-icon icon="mdi:numeric"></ha-icon></button>
+      <button class="hbtn c-leds" aria-label="LEDs"><ha-icon icon="mdi:led-strip-variant"></ha-icon></button>
     </div>
     <div class="display" tabindex="0" role="button" aria-label="Tubes on or off">
       <div class="tubes">
@@ -208,20 +206,18 @@ const HTML = `
       </div>
       <div class="underglow"></div><div class="ledline"></div>
     </div>
-    <div class="controls">
-      <button class="ctl c-tubes"><ha-icon icon="mdi:numeric"></ha-icon><span class="t"><b>Tubes</b><small></small></span></button>
-      <button class="ctl c-leds"><ha-icon icon="mdi:led-strip-variant"></ha-icon><span class="t"><b>LEDs</b><small></small></span></button>
-    </div>
     <div class="effect s-effect">
       <button class="select" aria-haspopup="listbox" aria-expanded="false"><ha-icon icon="mdi:palette-outline"></ha-icon>
         <span class="label">Effect</span><span class="current"></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button>
       <div class="menu" role="listbox" aria-label="LED effect"></div>
     </div>
+    <div class="sliders">
     <div class="slider sl-leds" tabindex="0" role="slider" aria-label="LED brightness" aria-valuemin="0" aria-valuemax="100">
-      <div class="fill"></div><div class="row"><ha-icon icon="mdi:brightness-6"></ha-icon><span class="label">LED brightness</span><span class="value"></span></div>
+      <div class="fill"></div><div class="row"><ha-icon icon="mdi:brightness-6"></ha-icon><span class="label">LEDs</span><span class="value"></span></div>
     </div>
     <div class="slider sl-tubes" tabindex="0" role="slider" aria-label="Tube brightness" aria-valuemin="0" aria-valuemax="100">
-      <div class="fill"></div><div class="row"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><span class="label">Tube brightness</span><span class="value"></span></div>
+      <div class="fill"></div><div class="row"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><span class="label">Tubes</span><span class="value"></span></div>
+    </div>
     </div>
     <div class="chips"></div>
   </div></ha-card>`;
@@ -402,7 +398,8 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.display.classList.toggle("lit", tubesOn);
       e.cTubes.classList.toggle("on", tubesOn);
       e.cTubes.style.setProperty("--cf-c", rgbVar(vfd ? [61, 240, 208] : TUBE_AMBER));
-      e.cTubes.querySelector("small").textContent = tubes ? (tubes.state === "unavailable" ? "Unavailable" : tubesOn ? "On" : "Off") : "—";
+      e.cTubes.title = `Tubes: ${tubes ? (tubes.state === "unavailable" ? "unavailable" : tubesOn ? "on" : "off") : "—"}`;
+      e.cTubes.setAttribute("aria-pressed", String(tubesOn));
       e.cTubes.disabled = !tubes || tubes.state === "unavailable";
 
       e.underglow.classList.toggle("on", Boolean(ledsRgb));
@@ -410,7 +407,8 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.cLeds.classList.toggle("on", Boolean(ledsRgb));
       e.cLeds.style.setProperty("--cf-c", rgbVar(ledsRgb || LED_FALLBACK));
       const ledsUsable = Boolean(leds && leds.state !== "unavailable");
-      e.cLeds.querySelector("small").textContent = !leds ? "—" : !ledsUsable ? "Unavailable" : ledsRgb ? "On" : "Off";
+      e.cLeds.title = `LEDs: ${!leds ? "—" : !ledsUsable ? "unavailable" : ledsRgb ? "on" : "off"}`;
+      e.cLeds.setAttribute("aria-pressed", String(Boolean(ledsRgb)));
       e.cLeds.disabled = !ledsUsable;
 
       e.slLeds.style.setProperty("--cf-c", rgbVar(ledsRgb || LED_FALLBACK));
