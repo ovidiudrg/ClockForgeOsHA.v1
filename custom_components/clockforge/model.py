@@ -360,3 +360,28 @@ def alarm_overrides(alarm: dict[str, Any], payload: dict[str, Any]) -> dict[tupl
     """{("alarm", key): value} for what `payload` changes, to show at once."""
     new = alarm_after(alarm, payload)
     return {("alarm", key): value for key, value in new.items() if alarm.get(key) != value}
+
+
+# ---- LEDs mode ------------------------------------------------------------------------------------
+# On, off, or Auto: on by day and off at night, by the clock's day/night schedule (lighting nightOff;
+# it needs the clock's auto night mode, as the tubes' night brightness does).
+LED_MODES = ("on", "auto", "off")
+
+
+def led_mode(lighting: dict[str, Any]) -> str | None:
+    if lighting.get("enabled") is None:
+        return None
+    if not lighting.get("enabled"):
+        return "off"
+    return "auto" if lighting.get("nightOff") else "on"
+
+
+def led_mode_payload(mode: str) -> dict[str, Any]:
+    if mode == "off":
+        return {"lighting_enabled": False}
+    if mode == "on":
+        return {"lighting_enabled": True, "lighting_night_off": False}
+    if mode == "auto":
+        return {"lighting_enabled": True, "lighting_night_off": True}
+    raise ValueError("unknown_led_mode")
+

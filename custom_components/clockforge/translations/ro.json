@@ -158,6 +158,14 @@
       },
       "alarm_tune": {
         "name": "Melodie alarmă"
+      },
+      "leds_mode": {
+        "name": "Mod LED-uri",
+        "state": {
+          "on": "Pornite",
+          "auto": "Auto (stinse noaptea)",
+          "off": "Oprite"
+        }
       }
     },
     "time": {

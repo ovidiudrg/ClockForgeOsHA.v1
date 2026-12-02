@@ -158,6 +158,14 @@
       },
       "alarm_tune": {
         "name": "Alarm tune"
+      },
+      "leds_mode": {
+        "name": "LEDs mode",
+        "state": {
+          "on": "On",
+          "auto": "Auto (off at night)",
+          "off": "Off"
+        }
       }
     },
     "time": {

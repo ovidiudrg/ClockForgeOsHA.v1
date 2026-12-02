@@ -87,3 +87,12 @@ test("the next alarm reads today, tomorrow or the weekday, in Home Assistant's z
 test("weekday letters start on Monday", () => {
   assert.deepEqual(weekdayLetters("en"), ["M", "T", "W", "T", "F", "S", "S"]);
 });
+
+import { nextLedMode } from "../custom_components/clockforge/frontend/clockforge-card.js";
+
+test("the LEDs button goes on, auto, off, on", () => {
+  assert.equal(nextLedMode("on"), "auto");
+  assert.equal(nextLedMode("auto"), "off");
+  assert.equal(nextLedMode("off"), "on");
+});
+

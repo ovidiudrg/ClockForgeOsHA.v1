@@ -28,7 +28,7 @@ CF6 = {
     "lastSeenAt": "2026-11-30T11:59:10.000Z",
     "firmware": "cf6-stable-20261130-r1",
     "display": {"on": True, "tubesOn": True, "brightness": 80, "wakeOnMotion": True, "sleepAfterSeconds": 600},
-    "lighting": {"enabled": True, "mode": 15, "speed": 120, "brightness": 128, "red": 255, "green": 110, "blue": 20},
+    "lighting": {"enabled": True, "mode": 15, "speed": 120, "brightness": 128, "red": 255, "green": 110, "blue": 20, "nightOff": False},
     "sensors": {"temperature": 21.5, "humidity": 40, "pressure": None, "lux": None, "motion": False, "occupancy": True},
     "outdoor": {"temperature": 4.5, "humidity": 80, "pressure": 1012},
     "system": {"uptimeSeconds": 3600, "rssiDbm": -58, "freeHeapBytes": 90000, "minFreeHeapBytes": 41000},
@@ -390,4 +390,23 @@ async def test_set_alarm_service_days_and_time(hass: HomeAssistant, aioclient_mo
     assert commands(aioclient_mock)[-1]["payload"] == {"alarm_enabled": False}
     assert hass.states.get("switch.living_room_alarm").state == "off"
     assert hass.states.get("sensor.living_room_next_alarm").state == "unknown", "no next alarm when off"
+
+
+async def test_leds_mode_on_auto_off(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    mode = hass.states.get("select.living_room_leds_mode")
+    assert mode.state == "on" and mode.attributes["options"] == ["on", "auto", "off"]
+    await hass.services.async_call(
+        "select", "select_option", {ATTR_ENTITY_ID: "select.living_room_leds_mode", "option": "auto"}, blocking=True
+    )
+    assert commands(aioclient_mock)[-1] == {
+        "commandType": "applySettings",
+        "payload": {"lighting_enabled": True, "lighting_night_off": True},
+    }
+    assert hass.states.get("select.living_room_leds_mode").state == "auto", "shown at once"
+    await hass.services.async_call(
+        "select", "select_option", {ATTR_ENTITY_ID: "select.living_room_leds_mode", "option": "off"}, blocking=True
+    )
+    assert commands(aioclient_mock)[-1]["payload"] == {"lighting_enabled": False}
+    assert hass.states.get("light.living_room_leds").state == "off"
 

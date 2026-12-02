@@ -19,6 +19,7 @@ services for notifications, messages and synchronised light shows, and its own d
 | Entity | What it does |
 |---|---|
 | **LEDs** (light) | On/off, colour, brightness and the clock's effects. NeoPixel clocks get all of them, PWM clocks such as cf4 the ones their LEDs can show. |
+| **LEDs mode** (select) | On, Off, or Auto: on by day, off at night by the clock's day/night schedule (needs the clock's auto night mode). |
 | **LED effect** (select) | The same effects as a list of their own, for the device page and dashboards; picking one turns the LEDs on with it. |
 | **Tubes** (switch) and **Tube brightness** (number) | The tubes on/off and the brightness in use: with the clock's auto night mode the night or the day level, whichever is on now (attribute `setting`), else the manual one. Day and night never exceed the manual brightness set on the clock. |
 | **Party on music** (switch) | Clocks with a microphone: the LEDs follow music with a steady beat. Attributes `playing` and `bpm` say when a party is on now. |
@@ -76,7 +77,8 @@ The integration brings its own card; nothing to install or add under *Resources*
 - **The tubes** with Home Assistant's time (its time zone, 24- or 12-hour as your profile says):
   amber nixie tubes, or blue-green VFD digits on cf3. Lit when the tubes are on; tap them to switch.
 - **The LEDs** as a glow under the tubes, in their colour.
-- **Round buttons** beside the name: tubes, LEDs and, on clocks with a microphone, party on music.
+- **Round buttons** beside the name: tubes, LEDs (tap: On → Auto → Off) and, on clocks with a microphone,
+  party on music.
   The party button pulses while a party is on, and the subtitle reads *Party · 124 BPM*.
 - **Effect**: a menu of the clock's effects, the current one ticked.
 - **Brightness**: LEDs and tubes, side by side; drag, click, or use the arrow keys. The tubes slider

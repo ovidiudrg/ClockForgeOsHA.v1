@@ -157,3 +157,13 @@ def test_alarm_needs_a_day():
 
     with pytest.raises(ValueError):
         model.alarm_payload(DAILY, days=[])
+
+
+def test_leds_mode():
+    assert model.led_mode({"enabled": True, "nightOff": True}) == "auto"
+    assert model.led_mode({"enabled": True, "nightOff": False}) == "on"
+    assert model.led_mode({"enabled": False, "nightOff": True}) == "off"
+    assert model.led_mode({}) is None
+    assert model.led_mode_payload("auto") == {"lighting_enabled": True, "lighting_night_off": True}
+    assert model.led_mode_payload("off") == {"lighting_enabled": False}
+

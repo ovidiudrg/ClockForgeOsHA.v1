@@ -23,6 +23,7 @@ const ROLES = {
   motion: ["binary_sensor", "motion"],
   online: ["binary_sensor", "online"],
   party: ["switch", "party", "party_on_music"],
+  ledsMode: ["select", "leds_mode"],
   alarm: ["switch", "alarm"],
   alarmSnooze: ["switch", "alarm_snooze"],
   alarmTime: ["time", "alarm_time"],
@@ -93,6 +94,11 @@ export function percentOf(value, min, max) {
   const v = Number(value);
   if (!Number.isFinite(v) || max <= min) return 0;
   return Math.round(Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)));
+}
+
+/** The LEDs mode after a tap on the LEDs button: on -> auto -> off -> on. */
+export function nextLedMode(mode) {
+  return mode === "on" ? "auto" : mode === "auto" ? "off" : "on";
 }
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -393,7 +399,15 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.display.addEventListener("click", toggleTubes);
       e.display.addEventListener("keydown", (ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), toggleTubes()));
       e.cTubes.addEventListener("click", toggleTubes);
-      e.cLeds.addEventListener("click", () => this._call("light", "toggle", { entity_id: this._entities.leds }));
+      e.cLeds.addEventListener("click", () => {
+        // With the LEDs mode: On -> Auto -> Off -> On. Without it (older relay): on/off.
+        const mode = this._state("ledsMode");
+        if (mode && mode.state !== "unavailable") {
+          this._call("select", "select_option", { entity_id: this._entities.ledsMode, option: nextLedMode(mode.state) });
+        } else {
+          this._call("light", "toggle", { entity_id: this._entities.leds });
+        }
+      });
       e.cParty.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.party }));
       e.alToggle.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.alarm }));
       // The alarm settings open under the clock from the header button and close again from it;
@@ -622,7 +636,16 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.cLeds.classList.toggle("on", Boolean(ledsRgb));
       e.cLeds.style.setProperty("--cf-c", rgbVar(ledsRgb || LED_FALLBACK));
       const ledsUsable = Boolean(leds && leds.state !== "unavailable");
-      e.cLeds.title = `LEDs: ${!leds ? "—" : !ledsUsable ? "unavailable" : ledsRgb ? "on" : "off"}`;
+      const mode = this._state("ledsMode");
+      const modeName = mode && mode.state !== "unavailable" ? mode.state : null;
+      e.cLeds.querySelector("ha-icon").setAttribute(
+        "icon",
+        modeName === "auto" ? "mdi:theme-light-dark" : modeName === "off" || (!modeName && !ledsRgb) ? "mdi:led-strip-variant-off" : "mdi:led-strip-variant"
+      );
+      if (modeName) e.cLeds.classList.toggle("on", modeName !== "off");
+      e.cLeds.title = modeName
+        ? `LEDs: ${modeName === "auto" ? "auto (off at night)" : modeName} — tap for ${nextLedMode(modeName)}`
+        : `LEDs: ${!leds ? "—" : !ledsUsable ? "unavailable" : ledsRgb ? "on" : "off"}`;
       e.cLeds.setAttribute("aria-pressed", String(Boolean(ledsRgb)));
       e.cLeds.disabled = !ledsUsable;
 

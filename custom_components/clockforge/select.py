@@ -10,12 +10,26 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import ClockForgeCoordinator
 from .entity import ClockForgeEntity
-from .model import alarm_tunes, effect_id, effect_label, effect_list, light_settings
+from .model import (
+    LED_MODES,
+    alarm_tunes,
+    effect_id,
+    effect_label,
+    effect_list,
+    led_mode,
+    led_mode_payload,
+    light_settings,
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: ClockForgeCoordinator = entry.runtime_data
     async_add_entities(ClockForgeLedEffect(coordinator, uid) for uid in coordinator.data)
+    async_add_entities(
+        ClockForgeLedMode(coordinator, uid)
+        for uid, device in coordinator.data.items()
+        if (device.get("lighting") or {}).get("nightOff") is not None
+    )
     async_add_entities(
         ClockForgeAlarmTune(coordinator, uid)
         for uid, device in coordinator.data.items()
@@ -66,4 +80,28 @@ class ClockForgeAlarmTune(ClockForgeEntity, SelectEntity):
         if tune is None:
             raise HomeAssistantError(f"This clock has no tune called {option}")
         await self.coordinator.async_command(self.uid, "applySettings", {"alarm_tune": tune}, {("alarm", "tune"): tune})
+
+
+class ClockForgeLedMode(ClockForgeEntity, SelectEntity):
+    """The LEDs on, off, or Auto (off at night by the clock's day/night schedule)."""
+
+    _attr_translation_key = "leds_mode"
+    _attr_options = list(LED_MODES)
+
+    def __init__(self, coordinator: ClockForgeCoordinator, uid: str) -> None:
+        super().__init__(coordinator, uid, "leds_mode")
+
+    @property
+    def current_option(self) -> str | None:
+        return led_mode(self.section("lighting"))
+
+    async def async_select_option(self, option: str) -> None:
+        try:
+            payload = led_mode_payload(option)
+        except ValueError as err:
+            raise HomeAssistantError(f"Unknown LEDs mode {option}") from err
+        optimistic = {("lighting", "enabled"): payload["lighting_enabled"]}
+        if "lighting_night_off" in payload:
+            optimistic[("lighting", "nightOff")] = payload["lighting_night_off"]
+        await self.coordinator.async_command(self.uid, "applySettings", payload, optimistic)
 
