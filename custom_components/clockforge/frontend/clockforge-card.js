@@ -11,7 +11,8 @@ const VFD_MODELS = new Set(["CF3"]);
 const TUBE_AMBER = [255, 138, 42];
 const LED_FALLBACK = [255, 160, 60];
 
-// The entity of each role on one clock, by the integration's translation keys.
+// The entity of each role on one clock: the integration's translation key, then the endings its
+// entity ids get from the English names (Home Assistant may not pass the key to the frontend).
 const ROLES = {
   tubes: ["switch", "tubes"],
   leds: ["light", "leds"],
@@ -21,7 +22,7 @@ const ROLES = {
   humidity: ["sensor", "humidity"],
   motion: ["binary_sensor", "motion"],
   online: ["binary_sensor", "online"],
-  party: ["switch", "party"],
+  party: ["switch", "party", "party_on_music"],
 };
 
 // Longer keys that end like a role's key: never taken for that role by the entity id.
@@ -50,12 +51,15 @@ export function timeDigits(date, timeZone, hour12 = false) {
 export function clockEntities(entities, deviceId) {
   const mine = Object.values(entities || {}).filter((e) => e.device_id === deviceId && e.platform === "clockforge");
   const found = {};
-  for (const [role, [domain, key]] of Object.entries(ROLES)) {
+  for (const [role, [domain, key, ...endings]] of Object.entries(ROLES)) {
     const inDomain = mine.filter((e) => e.entity_id.startsWith(`${domain}.`));
     const entry =
       inDomain.find((e) => e.translation_key === key) ||
       inDomain.find(
-        (e) => !e.translation_key && e.entity_id.endsWith(`_${key}`) && !ROLE_SUFFIX_CLASHES.some((c) => e.entity_id.endsWith(c))
+        (e) =>
+          !e.translation_key &&
+          [key, ...endings].some((k) => e.entity_id.endsWith(`_${k}`)) &&
+          !ROLE_SUFFIX_CLASHES.some((c) => e.entity_id.endsWith(c))
       );
     if (entry) found[role] = entry.entity_id;
   }

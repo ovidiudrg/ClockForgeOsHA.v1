@@ -56,3 +56,14 @@ test("sliders show the share of the entity's own range", () => {
   assert.equal(percentOf(300, 0, 255), 100);
   assert.equal(percentOf("unavailable", 0, 255), 0);
 });
+
+test("the party switch is found by its entity id when the frontend has no translation key", () => {
+  const entries = {
+    "switch.clockforge_cf6_party_on_music": { entity_id: "switch.clockforge_cf6_party_on_music", device_id: "d6", platform: "clockforge" },
+    "switch.clockforge_cf6_tubes": { entity_id: "switch.clockforge_cf6_tubes", device_id: "d6", platform: "clockforge" },
+  };
+  assert.deepEqual(clockEntities(entries, "d6"), {
+    tubes: "switch.clockforge_cf6_tubes",
+    party: "switch.clockforge_cf6_party_on_music",
+  });
+});
