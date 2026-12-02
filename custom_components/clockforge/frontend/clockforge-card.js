@@ -1,14 +1,15 @@
-// ClockForge dashboard card: the clock's tubes showing Home Assistant's time, its LEDs, and the
-// controls (tubes, LEDs, brightness, effect) with a few readings. Loaded by the integration itself
-// (frontend.add_extra_js_url), so it appears in the card picker with no separate install.
+// ClockForge dashboard card: the clock's tubes showing Home Assistant's time, the glow of its LEDs,
+// and Tile-style controls (tubes, LEDs, effect, brightness) with the room readings. Loaded by the
+// integration itself (frontend.add_extra_js_url), so it appears in the card picker with no install.
 //
 //   type: custom:clockforge-card
 //   device_id: <a ClockForge device>
 //
 // The helpers are exported for the tests in tests_js/ (run with node, no browser needed).
 
-const LED_COUNT = 6;
 const VFD_MODELS = new Set(["CF3"]);
+const TUBE_AMBER = [255, 138, 42];
+const LED_FALLBACK = [255, 160, 60];
 
 // The entity of each role on one clock, by the integration's translation keys.
 const ROLES = {
@@ -21,6 +22,9 @@ const ROLES = {
   motion: ["binary_sensor", "motion"],
   online: ["binary_sensor", "online"],
 };
+
+// Longer keys that end like a role's key: never taken for that role by the entity id.
+const ROLE_SUFFIX_CLASHES = ["_outdoor_temperature", "_outdoor_humidity"];
 
 /** HH MM SS in `timeZone` as six characters; 12-hour when asked (leading blank, as the clocks do). */
 export function timeDigits(date, timeZone, hour12 = false) {
@@ -49,14 +53,13 @@ export function clockEntities(entities, deviceId) {
     const inDomain = mine.filter((e) => e.entity_id.startsWith(`${domain}.`));
     const entry =
       inDomain.find((e) => e.translation_key === key) ||
-      inDomain.find((e) => !e.translation_key && e.entity_id.endsWith(`_${key}`) && !ROLE_SUFFIX_CLASHES.some((c) => e.entity_id.endsWith(c)));
+      inDomain.find(
+        (e) => !e.translation_key && e.entity_id.endsWith(`_${key}`) && !ROLE_SUFFIX_CLASHES.some((c) => e.entity_id.endsWith(c))
+      );
     if (entry) found[role] = entry.entity_id;
   }
   return found;
 }
-
-// Longer keys that end like a role's key: never taken for that role by the entity id.
-const ROLE_SUFFIX_CLASHES = ["_outdoor_temperature", "_outdoor_humidity"];
 
 /** The first ClockForge device, for a new card. */
 export function firstClockDevice(entities) {
@@ -64,52 +67,155 @@ export function firstClockDevice(entities) {
   return entry ? entry.device_id : undefined;
 }
 
-/** The colour of the LED dots: the light's colour when on, null when off. */
+/** The colour of the LED glow: the light's colour when on, null when off. */
 export function ledColour(lightState) {
+  const rgb = ledRgb(lightState);
+  return rgb ? `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})` : null;
+}
+
+function ledRgb(lightState) {
   if (!lightState || lightState.state !== "on") return null;
   const rgb = lightState.attributes.rgb_color;
-  return Array.isArray(rgb) && rgb.length === 3 ? `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})` : "rgb(255, 160, 60)";
+  return Array.isArray(rgb) && rgb.length === 3 ? rgb : LED_FALLBACK;
+}
+
+/** 0-100 for a value between min and max. */
+export function percentOf(value, min, max) {
+  const v = Number(value);
+  if (!Number.isFinite(v) || max <= min) return 0;
+  return Math.round(Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)));
 }
 
 const STYLE = `
-  ha-card { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .name { font-size: 18px; font-weight: 500; color: var(--primary-text-color); }
-  .status { font-size: 12px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--disabled-text-color, #888); }
-  .dot.on { background: var(--success-color, #43a047); }
-  .tubes { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 14px 10px;
-    border-radius: 14px; background: #120c08; cursor: pointer; }
-  .tubes.vfd { background: #050b0b; }
-  .tube { width: 15%; max-width: 46px; aspect-ratio: 0.62; display: flex; align-items: center; justify-content: center;
-    border-radius: 12px 12px 8px 8px; border: 1px solid #3a2a1c; background: linear-gradient(#1f150d, #140d08);
-    font: 600 clamp(22px, 7vw, 40px)/1 "Roboto Mono", ui-monospace, monospace; color: rgba(255, 150, 60, 0.08); }
-  .vfd .tube { border-radius: 6px; border-color: #12302e; background: #081413; color: rgba(80, 255, 220, 0.06); }
-  .lit .tube { color: #ff9a3c; text-shadow: 0 0 6px rgba(255, 120, 30, 0.9), 0 0 16px rgba(255, 90, 10, 0.6); }
-  .lit.vfd .tube { color: #6effe0; text-shadow: 0 0 6px rgba(60, 255, 210, 0.85), 0 0 14px rgba(40, 220, 190, 0.5); }
-  .sep { width: 6px; height: 6px; border-radius: 50%; background: #3a2a1c; align-self: center; }
-  .lit .sep { background: #ff8a2a; box-shadow: 0 0 6px #ff7a1a; }
-  .vfd .sep { background: #12302e; }
-  .lit.vfd .sep { background: #6effe0; box-shadow: 0 0 6px #3cf; }
-  .leds { display: flex; justify-content: center; gap: 10px; }
-  .led { width: 14px; height: 14px; border-radius: 50%; background: #2a2a2a; border: 1px solid var(--divider-color, #444); }
-  .row { display: flex; align-items: center; gap: 12px; }
-  .row label { flex: 0 0 110px; font-size: 14px; color: var(--primary-text-color); }
-  .row input[type=range] { flex: 1; accent-color: var(--primary-color); }
-  .row .val { width: 42px; text-align: right; font-size: 13px; color: var(--secondary-text-color); }
-  select { flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--divider-color, #555);
-    background: var(--card-background-color, #222); color: var(--primary-text-color); font-size: 14px; }
-  .buttons { display: flex; gap: 8px; }
-  button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--divider-color, #555);
-    background: transparent; color: var(--primary-text-color); font-size: 14px; cursor: pointer; }
-  button.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
-  button:disabled, select:disabled, input:disabled { opacity: 0.45; cursor: default; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--secondary-background-color, #333);
-    color: var(--primary-text-color); }
+  :host { --cf-radius: 12px; --cf-tint: rgba(var(--rgb-primary-text-color, 225, 225, 225), 0.06); }
+  ha-card { overflow: hidden; }
+  .wrap { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+
+  .head { display: flex; align-items: center; gap: 12px; }
+  .badge { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: rgba(var(--cf-rgb), 0.18); color: rgb(var(--cf-rgb)); transition: background .3s, color .3s; }
+  .badge ha-icon { --mdc-icon-size: 22px; }
+  .titles { flex: 1; min-width: 0; }
+  .name { font-size: 16px; font-weight: 500; line-height: 20px; color: var(--primary-text-color);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: var(--disabled-color, #777); flex: none; }
+  .live.on { background: var(--success-color, #43a047); box-shadow: 0 0 6px var(--success-color, #43a047); }
+
+  .display { position: relative; border-radius: 14px; padding: 18px 12px 22px; cursor: pointer; outline: none;
+    background: radial-gradient(120% 140% at 50% 0%, #1d140d 0%, #0b0806 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.04), inset 0 -20px 40px rgba(0,0,0,.5); }
+  .display:focus-visible { box-shadow: 0 0 0 2px var(--primary-color); }
+  .vfd.display { background: radial-gradient(120% 140% at 50% 0%, #0c1716 0%, #040807 70%); }
+  .tubes { position: relative; z-index: 1; display: flex; justify-content: center; align-items: stretch; gap: 2.2%; }
+  .tube { position: relative; flex: 0 1 46px; aspect-ratio: 0.58; border-radius: 40% 40% 14% 14% / 22% 22% 7% 7%;
+    background:
+      linear-gradient(90deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,0) 22%, rgba(255,255,255,0) 78%, rgba(255,255,255,.05) 100%),
+      repeating-linear-gradient(0deg, rgba(255,220,180,.035) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(90deg, rgba(255,220,180,.035) 0 1px, transparent 1px 4px),
+      linear-gradient(#1a120b, #0e0906);
+    border: 1px solid rgba(255,190,130,.12); box-shadow: inset 0 0 12px rgba(0,0,0,.6); }
+  .tube span { position: absolute; inset: 0; display: grid; place-items: center;
+    font: 300 clamp(26px, 8.5vw, 46px)/1 "Roboto", "Segoe UI", sans-serif; }
+  .ghost { color: rgba(255, 150, 70, 0.07); }
+  .digit { color: transparent; transition: color .25s, text-shadow .25s; }
+  .lit .digit { color: #ffd2a0;
+    text-shadow: 0 0 2px #ffb15c, 0 0 6px #ff8a2a, 0 0 14px rgba(255, 110, 20, .85), 0 0 28px rgba(255, 80, 0, .45); }
+  .vfd .tube { border-radius: 8px; border-color: rgba(120,255,230,.10);
+    background: repeating-linear-gradient(90deg, rgba(120,255,230,.03) 0 1px, transparent 1px 3px), linear-gradient(#0a1514, #050b0a); }
+  .vfd .ghost { color: rgba(80, 255, 220, 0.06); }
+  .lit.vfd .digit { color: #c8fff3; text-shadow: 0 0 2px #7dffe6, 0 0 7px #3df0d0, 0 0 16px rgba(40, 220, 190, .6); }
+  .sep { display: flex; flex-direction: column; justify-content: center; gap: 14%; flex: 0 0 8px; }
+  .sep i { display: block; width: 6px; height: 6px; margin: 0 auto; border-radius: 50%; background: #2a1d13; }
+  .lit .sep i { background: #ffb15c; box-shadow: 0 0 4px #ff8a2a, 0 0 10px rgba(255, 110, 20, .7); }
+  .vfd .sep i { background: #0f2422; }
+  .lit.vfd .sep i { background: #9ffff0; box-shadow: 0 0 4px #3df0d0, 0 0 10px rgba(40, 220, 190, .6); }
+  .underglow { position: absolute; left: 10%; right: 10%; bottom: 6px; height: 14px; border-radius: 50%;
+    background: rgb(var(--cf-led)); filter: blur(10px); opacity: 0; transition: opacity .4s, background .4s; }
+  .underglow.on { opacity: .75; }
+  .ledline { position: absolute; left: 18%; right: 18%; bottom: 9px; height: 2px; border-radius: 2px;
+    background: rgb(var(--cf-led)); opacity: 0; transition: opacity .4s; }
+  .ledline.on { opacity: .9; }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ctl { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px; border: none; border-radius: var(--cf-radius);
+    background: var(--cf-tint); color: var(--primary-text-color); font: inherit; text-align: left; cursor: pointer; transition: background .2s; }
+  .ctl ha-icon { --mdc-icon-size: 22px; color: var(--secondary-text-color); transition: color .2s; }
+  .ctl .t { display: flex; flex-direction: column; line-height: 17px; }
+  .ctl .t b { font-size: 14px; font-weight: 500; }
+  .ctl .t small { font-size: 12px; color: var(--secondary-text-color); }
+  .ctl.on { background: rgba(var(--cf-c), .18); }
+  .ctl.on ha-icon { color: rgb(var(--cf-c)); }
+  .ctl:disabled { opacity: .45; cursor: default; }
+
+  .slider { position: relative; height: 42px; border-radius: var(--cf-radius); background: var(--cf-tint); overflow: hidden;
+    cursor: pointer; touch-action: none; outline: none; user-select: none; }
+  .slider:focus-visible { box-shadow: 0 0 0 2px var(--primary-color); }
+  .slider .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(var(--cf-c), .32); transition: width .15s; }
+  .slider .fill::after { content: ""; position: absolute; right: 6px; top: 11px; bottom: 11px; width: 3px; border-radius: 2px; background: rgb(var(--cf-c)); }
+  .slider .row { position: relative; display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 12px; font-size: 14px; }
+  .slider ha-icon { --mdc-icon-size: 20px; color: rgb(var(--cf-c)); }
+  .slider .label { flex: 1; color: var(--primary-text-color); }
+  .slider .value { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+  .slider.off { opacity: .45; cursor: default; }
+  .slider.dim .fill { background: rgba(var(--rgb-primary-text-color, 225, 225, 225), .10); }
+  .slider.dim .fill::after { background: var(--secondary-text-color); }
+  .slider.dim ha-icon { color: var(--secondary-text-color); }
+
+  .select { position: relative; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px;
+    border-radius: var(--cf-radius); background: var(--cf-tint); }
+  .select ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); }
+  .select .label { font-size: 14px; color: var(--primary-text-color); }
+  .select select { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; border: none; background: transparent;
+    color: var(--secondary-text-color); font: inherit; font-size: 14px; text-align: right; text-align-last: right; cursor: pointer;
+    padding-right: 30px; outline: none; }
+  .select select option { color: var(--primary-text-color); background: var(--card-background-color, #1c1c1c); }
+  .select .chev { position: absolute; right: 10px; pointer-events: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 14px;
+    background: var(--cf-tint); font-size: 12px; color: var(--primary-text-color); }
+  .chip ha-icon { --mdc-icon-size: 16px; color: var(--secondary-text-color); }
+  .chip.active ha-icon { color: var(--state-active-color, #fdd835); }
+  .hidden { display: none !important; }
 `;
 
+const HTML = `
+  <ha-card><div class="wrap">
+    <div class="head">
+      <div class="badge"><ha-icon icon="mdi:clock-digital"></ha-icon></div>
+      <div class="titles"><div class="name"></div><div class="sub"><span class="live"></span><span class="subtext"></span></div></div>
+    </div>
+    <div class="display" tabindex="0" role="button" aria-label="Tubes on or off">
+      <div class="tubes">
+        <div class="tube"><span class="ghost">8</span><span class="digit"></span></div>
+        <div class="tube"><span class="ghost">8</span><span class="digit"></span></div>
+        <div class="sep"><i></i><i></i></div>
+        <div class="tube"><span class="ghost">8</span><span class="digit"></span></div>
+        <div class="tube"><span class="ghost">8</span><span class="digit"></span></div>
+        <div class="sep"><i></i><i></i></div>
+        <div class="tube"><span class="ghost">8</span><span class="digit"></span></div>
+        <div class="tube"><span class="ghost">8</span><span class="digit"></span></div>
+      </div>
+      <div class="underglow"></div><div class="ledline"></div>
+    </div>
+    <div class="controls">
+      <button class="ctl c-tubes"><ha-icon icon="mdi:numeric"></ha-icon><span class="t"><b>Tubes</b><small></small></span></button>
+      <button class="ctl c-leds"><ha-icon icon="mdi:led-strip-variant"></ha-icon><span class="t"><b>LEDs</b><small></small></span></button>
+    </div>
+    <label class="select s-effect"><ha-icon icon="mdi:palette-outline"></ha-icon><span class="label">Effect</span><select></select>
+      <ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></label>
+    <div class="slider sl-leds" tabindex="0" role="slider" aria-label="LED brightness" aria-valuemin="0" aria-valuemax="100">
+      <div class="fill"></div><div class="row"><ha-icon icon="mdi:brightness-6"></ha-icon><span class="label">LED brightness</span><span class="value"></span></div>
+    </div>
+    <div class="slider sl-tubes" tabindex="0" role="slider" aria-label="Tube brightness" aria-valuemin="0" aria-valuemax="100">
+      <div class="fill"></div><div class="row"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><span class="label">Tube brightness</span><span class="value"></span></div>
+    </div>
+    <div class="chips"></div>
+  </div></ha-card>`;
+
 if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")) {
+  const rgbVar = (rgb) => rgb.join(", ");
+
   class ClockForgeCard extends HTMLElement {
     static getStubConfig(hass) {
       return { device_id: firstClockDevice(hass && hass.entities) };
@@ -131,7 +237,11 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
     }
 
     getCardSize() {
-      return 6;
+      return 7;
+    }
+
+    getGridOptions() {
+      return { columns: 12, min_columns: 6, rows: "auto" };
     }
 
     connectedCallback() {
@@ -143,7 +253,7 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
     }
 
     _state(role) {
-      const id = this._entities[role];
+      const id = this._entities && this._entities[role];
       return id ? this._hass.states[id] : undefined;
     }
 
@@ -153,40 +263,70 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
 
     _build() {
       this.attachShadow({ mode: "open" });
-      const tubes = [0, 1, 2, 3, 4, 5]
-        .map((i) => `<span class="tube">0</span>${i === 1 || i === 3 ? '<span class="sep"></span>' : ""}`)
-        .join("");
-      const leds = Array.from({ length: LED_COUNT }, () => '<span class="led"></span>').join("");
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>
-        <div class="head"><span class="name"></span><span class="status"><span class="dot"></span><span class="online"></span></span></div>
-        <div class="tubes" title="Tubes on/off">${tubes}</div>
-        <div class="leds" title="LEDs">${leds}</div>
-        <div class="buttons"><button class="b-tubes">Tubes</button><button class="b-leds">LEDs</button></div>
-        <div class="row r-effect"><label>LED effect</label><select></select></div>
-        <div class="row r-lb"><label>LED brightness</label><input class="lb" type="range" min="1" max="255"><span class="val v-lb"></span></div>
-        <div class="row r-tb"><label>Tube brightness</label><input class="tb" type="range"><span class="val v-tb"></span></div>
-        <div class="chips"></div>
-      </ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}</style>${HTML}`;
       const $ = (s) => this.shadowRoot.querySelector(s);
       this._el = {
-        name: $(".name"), dot: $(".dot"), online: $(".online"), tubes: $(".tubes"),
-        digits: [...this.shadowRoot.querySelectorAll(".tube")], leds: [...this.shadowRoot.querySelectorAll(".led")],
-        bTubes: $(".b-tubes"), bLeds: $(".b-leds"), effect: $("select"), lb: $(".lb"), tb: $(".tb"),
-        vLb: $(".v-lb"), vTb: $(".v-tb"), chips: $(".chips"), rEffect: $(".r-effect"), rTb: $(".r-tb"),
+        card: $("ha-card"), name: $(".name"), live: $(".live"), subtext: $(".subtext"), display: $(".display"),
+        digits: [...this.shadowRoot.querySelectorAll(".digit")], underglow: $(".underglow"), ledline: $(".ledline"),
+        cTubes: $(".c-tubes"), cLeds: $(".c-leds"), sEffect: $(".s-effect"), effect: $("select"),
+        slLeds: $(".sl-leds"), slTubes: $(".sl-tubes"), chips: $(".chips"),
       };
       const e = this._el;
       const toggleTubes = () => this._call("switch", "toggle", { entity_id: this._entities.tubes });
-      e.tubes.addEventListener("click", toggleTubes);
-      e.bTubes.addEventListener("click", toggleTubes);
-      e.bLeds.addEventListener("click", () => this._call("light", "toggle", { entity_id: this._entities.leds }));
+      e.display.addEventListener("click", toggleTubes);
+      e.display.addEventListener("keydown", (ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), toggleTubes()));
+      e.cTubes.addEventListener("click", toggleTubes);
+      e.cLeds.addEventListener("click", () => this._call("light", "toggle", { entity_id: this._entities.leds }));
       e.effect.addEventListener("change", () =>
         this._call("select", "select_option", { entity_id: this._entities.effect, option: e.effect.value }));
-      e.lb.addEventListener("change", () =>
-        this._call("light", "turn_on", { entity_id: this._entities.leds, brightness: Number(e.lb.value) }));
-      e.tb.addEventListener("change", () =>
-        this._call("number", "set_value", { entity_id: this._entities.tubeBrightness, value: Number(e.tb.value) }));
-      e.lb.addEventListener("input", () => (e.vLb.textContent = `${Math.round((e.lb.value / 255) * 100)}%`));
-      e.tb.addEventListener("input", () => (e.vTb.textContent = `${e.tb.value}%`));
+      this._wireSlider(e.slLeds, (pct) => this._call("light", "turn_on", { entity_id: this._entities.leds, brightness_pct: Math.max(1, pct) }));
+      this._wireSlider(e.slTubes, (pct) => {
+        const tb = this._state("tubeBrightness");
+        if (!tb) return;
+        const min = Number(tb.attributes.min ?? 10);
+        const max = Number(tb.attributes.max ?? 100);
+        const step = Number(tb.attributes.step ?? 1);
+        const value = Math.round((min + ((max - min) * pct) / 100) / step) * step;
+        this._call("number", "set_value", { entity_id: this._entities.tubeBrightness, value });
+      });
+    }
+
+    // A Tile-style slider: drag or click to set, arrows step by 5; the value goes out on release.
+    _wireSlider(el, send) {
+      const show = (pct) => {
+        el.querySelector(".fill").style.width = `${pct}%`;
+        el.querySelector(".value").textContent = `${pct}%`;
+        el.setAttribute("aria-valuenow", String(pct));
+      };
+      const fromEvent = (ev) => {
+        const r = el.getBoundingClientRect();
+        return Math.round(Math.min(100, Math.max(0, ((ev.clientX - r.left) / r.width) * 100)));
+      };
+      el.addEventListener("pointerdown", (ev) => {
+        if (el.classList.contains("off")) return;
+        el.setPointerCapture(ev.pointerId);
+        el._dragging = true;
+        show(fromEvent(ev));
+      });
+      el.addEventListener("pointermove", (ev) => el._dragging && show(fromEvent(ev)));
+      const release = (ev) => {
+        if (!el._dragging) return;
+        el._dragging = false;
+        const pct = fromEvent(ev);
+        show(pct);
+        send(pct);
+      };
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", () => (el._dragging = false));
+      el.addEventListener("keydown", (ev) => {
+        if (el.classList.contains("off") || (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight")) return;
+        ev.preventDefault();
+        const now = Number(el.getAttribute("aria-valuenow") || 0);
+        const pct = Math.min(100, Math.max(0, now + (ev.key === "ArrowRight" ? 5 : -5)));
+        show(pct);
+        send(pct);
+      });
+      el._show = show;
     }
 
     _tick() {
@@ -194,7 +334,7 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       const tz = this._hass.config && this._hass.config.time_zone;
       const hour12 = this._hass.locale && this._hass.locale.time_format === "12";
       const digits = timeDigits(new Date(), tz, hour12);
-      this._el.digits.forEach((el, i) => (el.textContent = digits[i] === " " ? "0" : digits[i]));
+      this._el.digits.forEach((el, i) => (el.textContent = digits[i] === " " ? "" : digits[i]));
     }
 
     _render() {
@@ -202,41 +342,50 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       if (!this._el) this._build();
       const hass = this._hass;
       const e = this._el;
-      const focused = this.shadowRoot.activeElement;
       this._entities = clockEntities(hass.entities, this._config.device_id);
       const device = (hass.devices || {})[this._config.device_id] || {};
+      const vfd = VFD_MODELS.has(String(device.model || "").toUpperCase());
       e.name.textContent = this._config.name || device.name_by_user || device.name || "ClockForge";
-      e.tubes.classList.toggle("vfd", VFD_MODELS.has(String(device.model || "").toUpperCase()));
+      e.display.classList.toggle("vfd", vfd);
+
+      const leds = this._state("leds");
+      const ledsRgb = ledRgb(leds);
+      const accent = ledsRgb || (vfd ? [61, 240, 208] : TUBE_AMBER);
+      this.style.setProperty("--cf-rgb", rgbVar(accent));
+      this.style.setProperty("--cf-led", rgbVar(ledsRgb || LED_FALLBACK));
 
       const online = this._state("online");
       const isOnline = !online || online.state === "on";
-      e.dot.classList.toggle("on", isOnline);
-      e.online.textContent = isOnline ? "Online" : "Offline";
+      const effect = this._state("effect");
+      const effectName = effect && effect.state !== "unavailable" && effect.state !== "unknown" ? effect.state : "";
+      e.live.classList.toggle("on", isOnline);
+      e.subtext.textContent = [isOnline ? "Online" : "Offline", ledsRgb && effectName ? effectName : ""].filter(Boolean).join(" · ");
 
       const tubes = this._state("tubes");
       const tubesOn = Boolean(tubes && tubes.state === "on");
-      e.tubes.classList.toggle("lit", tubesOn);
-      e.bTubes.classList.toggle("on", tubesOn);
-      e.bTubes.disabled = !tubes || tubes.state === "unavailable";
+      e.display.classList.toggle("lit", tubesOn);
+      e.cTubes.classList.toggle("on", tubesOn);
+      e.cTubes.style.setProperty("--cf-c", rgbVar(vfd ? [61, 240, 208] : TUBE_AMBER));
+      e.cTubes.querySelector("small").textContent = tubes ? (tubes.state === "unavailable" ? "Unavailable" : tubesOn ? "On" : "Off") : "—";
+      e.cTubes.disabled = !tubes || tubes.state === "unavailable";
 
-      const leds = this._state("leds");
-      const colour = ledColour(leds);
-      e.leds.forEach((dot) => {
-        dot.style.background = colour || "";
-        dot.style.boxShadow = colour ? `0 0 8px ${colour}` : "";
-      });
-      e.bLeds.classList.toggle("on", Boolean(colour));
+      e.underglow.classList.toggle("on", Boolean(ledsRgb));
+      e.ledline.classList.toggle("on", Boolean(ledsRgb));
+      e.cLeds.classList.toggle("on", Boolean(ledsRgb));
+      e.cLeds.style.setProperty("--cf-c", rgbVar(ledsRgb || LED_FALLBACK));
       const ledsUsable = Boolean(leds && leds.state !== "unavailable");
-      e.bLeds.disabled = !ledsUsable;
-      e.lb.disabled = !ledsUsable;
-      if (ledsUsable && leds.attributes.brightness != null && focused !== e.lb) {
-        e.lb.value = leds.attributes.brightness;
-        e.vLb.textContent = `${Math.round((leds.attributes.brightness / 255) * 100)}%`;
+      e.cLeds.querySelector("small").textContent = !leds ? "—" : !ledsUsable ? "Unavailable" : ledsRgb ? "On" : "Off";
+      e.cLeds.disabled = !ledsUsable;
+
+      e.slLeds.style.setProperty("--cf-c", rgbVar(ledsRgb || LED_FALLBACK));
+      e.slLeds.classList.toggle("off", !ledsUsable);
+      e.slLeds.classList.toggle("dim", ledsUsable && !ledsRgb);
+      if (ledsUsable && !e.slLeds._dragging) {
+        e.slLeds._show(percentOf(leds.attributes.brightness ?? 0, 0, 255));
       }
 
-      const effect = this._state("effect");
-      e.rEffect.style.display = effect ? "" : "none";
-      if (effect && focused !== e.effect) {
+      e.sEffect.classList.toggle("hidden", !effect);
+      if (effect && this.shadowRoot.activeElement !== e.effect) {
         const options = effect.attributes.options || [];
         if (e.effect.dataset.options !== options.join("|")) {
           e.effect.replaceChildren(...options.map((o) => Object.assign(document.createElement("option"), { value: o, textContent: o })));
@@ -247,26 +396,38 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       }
 
       const tb = this._state("tubeBrightness");
-      e.rTb.style.display = tb ? "" : "none";
-      if (tb && focused !== e.tb) {
-        e.tb.min = tb.attributes.min ?? 10;
-        e.tb.max = tb.attributes.max ?? 100;
-        e.tb.step = tb.attributes.step ?? 1;
-        e.tb.value = tb.state;
-        e.tb.disabled = tb.state === "unavailable";
-        e.vTb.textContent = tb.state === "unavailable" ? "" : `${Math.round(Number(tb.state))}%`;
+      e.slTubes.classList.toggle("hidden", !tb);
+      e.slTubes.style.setProperty("--cf-c", rgbVar(vfd ? [61, 240, 208] : TUBE_AMBER));
+      const tbUsable = Boolean(tb && tb.state !== "unavailable");
+      e.slTubes.classList.toggle("off", !tbUsable);
+      if (tbUsable && !e.slTubes._dragging) {
+        e.slTubes._show(percentOf(tb.state, Number(tb.attributes.min ?? 10), Number(tb.attributes.max ?? 100)));
       }
 
       const chips = [];
-      for (const role of ["temperature", "humidity"]) {
+      const reading = (role, icon) => {
         const s = this._state(role);
-        if (s && s.state !== "unavailable" && s.state !== "unknown") {
-          chips.push(hass.formatEntityState ? hass.formatEntityState(s) : `${s.state} ${s.attributes.unit_of_measurement || ""}`);
-        }
-      }
+        if (!s || s.state === "unavailable" || s.state === "unknown") return;
+        const text = hass.formatEntityState ? hass.formatEntityState(s) : `${s.state} ${s.attributes.unit_of_measurement || ""}`.trim();
+        chips.push({ icon, text });
+      };
+      reading("temperature", "mdi:thermometer");
+      reading("humidity", "mdi:water-percent");
       const motion = this._state("motion");
-      if (motion && motion.state !== "unavailable") chips.push(motion.state === "on" ? "Motion" : "No motion");
-      e.chips.replaceChildren(...chips.map((text) => Object.assign(document.createElement("span"), { className: "chip", textContent: text })));
+      if (motion && motion.state !== "unavailable") {
+        chips.push({ icon: motion.state === "on" ? "mdi:motion-sensor" : "mdi:motion-sensor-off", text: motion.state === "on" ? "Motion" : "No motion", active: motion.state === "on" });
+      }
+      e.chips.replaceChildren(
+        ...chips.map(({ icon, text, active }) => {
+          const chip = document.createElement("span");
+          chip.className = active ? "chip active" : "chip";
+          const ic = document.createElement("ha-icon");
+          ic.setAttribute("icon", icon);
+          chip.append(ic, document.createTextNode(text));
+          return chip;
+        })
+      );
+      e.chips.classList.toggle("hidden", chips.length === 0);
 
       this._tick();
     }

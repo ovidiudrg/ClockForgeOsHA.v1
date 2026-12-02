@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { clockEntities, firstClockDevice, ledColour, timeDigits } from "../custom_components/clockforge/frontend/clockforge-card.js";
+import { clockEntities, firstClockDevice, ledColour, percentOf, timeDigits } from "../custom_components/clockforge/frontend/clockforge-card.js";
 
 const at = new Date("2026-12-02T21:05:09Z");
 
@@ -46,4 +46,11 @@ test("the LED dots take the light's colour, dark when off", () => {
   assert.equal(ledColour({ state: "on", attributes: { rgb_color: [255, 255, 255] } }), "rgb(255, 255, 255)");
   assert.equal(ledColour({ state: "off", attributes: { rgb_color: [255, 0, 0] } }), null);
   assert.equal(ledColour(undefined), null);
+});
+
+test("sliders show the share of the entity's own range", () => {
+  assert.equal(percentOf(128, 0, 255), 50);
+  assert.equal(percentOf(55, 10, 100), 50);
+  assert.equal(percentOf(300, 0, 255), 100);
+  assert.equal(percentOf("unavailable", 0, 255), 0);
 });
