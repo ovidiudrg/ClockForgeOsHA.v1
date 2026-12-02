@@ -20,6 +20,11 @@ is installed on the clocks and no port is opened.
 - Service **`clockforge.show_message`**: a short text on clocks that can show letters (VFD).
 - A **dashboard card** (see below).
 
+The clocks report to the relay every minute, and a few seconds after a command on recent firmware;
+Home Assistant reads the relay every 30 seconds. What you change from Home Assistant shows at once.
+
+The ClockForge logo shows in Home Assistant 2026.3 and later (the integration ships it in `brand/`).
+
 ## Dashboard card
 
 The integration brings its own card, no separate install: edit a dashboard → *Add card* → **ClockForge**,
@@ -32,11 +37,6 @@ Tapping the tubes turns them on or off. In YAML:
 type: custom:clockforge-card
 device_id: <the clock's device id>
 ```
-
-The clocks report to the relay every minute, and a few seconds after a command on recent firmware;
-Home Assistant reads the relay every 30 seconds. What you change from Home Assistant shows at once.
-
-The ClockForge logo shows in Home Assistant 2026.3 and later (the integration ships it in `brand/`).
 
 ## Set up
 
