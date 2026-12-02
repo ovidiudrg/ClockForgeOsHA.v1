@@ -5,6 +5,7 @@ command and the clock's next report."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 # The clock's LED effects (LightingController.cpp): id, label, works on PWM (single RGB) LEDs.
@@ -197,3 +198,165 @@ class Overrides:
                     section[item.key] = item.value
             result[uid] = copy
         return result
+
+
+# ---- Alarm ---------------------------------------------------------------------------------------
+# The clock has one alarm: an everyday time, or (weekly) its own time on each chosen weekday. The
+# clock counts weekdays from Sunday (0); Home Assistant and the card from Monday.
+
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_CLOCK_DAY = {"sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6}
+
+# Alarm tunes of the clocks that play melodies (AlarmController_tuneName); the others only beep.
+ALARM_TUNES: dict[str, tuple[tuple[int, str], ...]] = {
+    "cf4": (
+        (3, "Pink Panther"),
+        (4, "Mission Impossible"),
+        (5, "Vanessa Mae"),
+        (6, "Das Boot"),
+        (7, "Scatman"),
+        (8, "Popcorn"),
+        (9, "We Wish You"),
+    ),
+}
+
+
+def _valid_time(hour: Any, minute: Any) -> tuple[int, int] | None:
+    if isinstance(hour, int) and isinstance(minute, int) and 0 <= hour < 24 and 0 <= minute < 60:
+        return hour, minute
+    return None
+
+
+def alarm_days(alarm: dict[str, Any]) -> list[str]:
+    """The weekdays the alarm rings on (Monday first); every day without a weekly schedule."""
+    if not alarm.get("weekly"):
+        return list(WEEKDAYS)
+    mask = alarm.get("daysMask") or 0
+    return [day for day in WEEKDAYS if mask & (1 << _CLOCK_DAY[day])]
+
+
+def alarm_day_time(alarm: dict[str, Any], day: str) -> tuple[int, int] | None:
+    """The time it rings on `day` (or the everyday time)."""
+    if not alarm.get("weekly"):
+        return _valid_time(alarm.get("hour"), alarm.get("minute"))
+    hours, minutes = alarm.get("weeklyHours") or [], alarm.get("weeklyMinutes") or []
+    index = _CLOCK_DAY[day]
+    if index >= len(hours) or index >= len(minutes):
+        return None
+    return _valid_time(hours[index], minutes[index])
+
+
+def alarm_day_times(alarm: dict[str, Any]) -> dict[str, str]:
+    """{weekday: "HH:MM"} for every day it rings on."""
+    times: dict[str, str] = {}
+    for day in alarm_days(alarm):
+        time = alarm_day_time(alarm, day)
+        if time:
+            times[day] = f"{time[0]:02d}:{time[1]:02d}"
+    return times
+
+
+def alarm_time(alarm: dict[str, Any]) -> tuple[int, int] | None:
+    """The alarm's time: the everyday one, or the first chosen weekday's (Monday first)."""
+    if not alarm.get("weekly"):
+        return _valid_time(alarm.get("hour"), alarm.get("minute"))
+    for day in alarm_days(alarm):
+        time = alarm_day_time(alarm, day)
+        if time:
+            return time
+    return None
+
+
+def next_alarm(alarm: dict[str, Any], now: datetime) -> datetime | None:
+    """The next time it rings after `now` (an aware datetime in the clock's zone), or None."""
+    if not alarm.get("enabled"):
+        return None
+    for ahead in range(8):
+        date = now + timedelta(days=ahead)
+        day = WEEKDAYS[date.weekday()]
+        if day not in alarm_days(alarm):
+            continue
+        time = alarm_day_time(alarm, day)
+        if not time:
+            continue
+        when = date.replace(hour=time[0], minute=time[1], second=0, microsecond=0)
+        if when > now:
+            return when
+    return None
+
+
+def alarm_payload(
+    alarm: dict[str, Any],
+    *,
+    enabled: bool | None = None,
+    time: tuple[int, int] | None = None,
+    days: list[str] | None = None,
+    snooze: bool | None = None,
+) -> dict[str, Any]:
+    """applySettings for the alarm. Every day at one time is the everyday alarm; fewer days, the
+    weekly schedule with that time on each of them. A time without days keeps the days (and, on a
+    weekly schedule, sets it on each of them)."""
+    payload: dict[str, Any] = {}
+    if enabled is not None:
+        payload["alarm_enabled"] = enabled
+    if snooze is not None:
+        payload["alarm_snooze_enabled"] = snooze
+    if days is not None:
+        chosen = [d for d in WEEKDAYS if d in set(days)]
+        if not chosen:
+            raise ValueError("alarm_needs_a_day")
+        at = time or alarm_time(alarm) or (7, 0)
+        if len(chosen) == len(WEEKDAYS):
+            payload.update({"alarm_weekly_enabled": False, "alarm_hour": at[0], "alarm_minute": at[1]})
+        else:
+            mask = 0
+            for day in chosen:
+                index = _CLOCK_DAY[day]
+                mask |= 1 << index
+                payload[f"alarm_weekly_day{index}_hour"] = at[0]
+                payload[f"alarm_weekly_day{index}_minute"] = at[1]
+            payload.update({"alarm_weekly_enabled": True, "alarm_weekly_enabled_mask": mask})
+    elif time is not None:
+        if alarm.get("weekly"):
+            for day in alarm_days(alarm):
+                index = _CLOCK_DAY[day]
+                payload[f"alarm_weekly_day{index}_hour"] = time[0]
+                payload[f"alarm_weekly_day{index}_minute"] = time[1]
+        else:
+            payload.update({"alarm_hour": time[0], "alarm_minute": time[1]})
+    return payload
+
+
+def alarm_tunes(profile: str | None) -> tuple[tuple[int, str], ...]:
+    """The melodies a clock can play for its alarm; empty when it only beeps."""
+    return ALARM_TUNES.get((profile or "").lower(), ())
+
+
+def alarm_after(alarm: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+    """The alarm section as it will read once the clock applied `payload` (alarm_payload)."""
+    new = dict(alarm)
+    hours = list(alarm.get("weeklyHours") or [0] * 7)
+    minutes = list(alarm.get("weeklyMinutes") or [0] * 7)
+    simple = {
+        "alarm_enabled": "enabled",
+        "alarm_snooze_enabled": "snooze",
+        "alarm_weekly_enabled": "weekly",
+        "alarm_weekly_enabled_mask": "daysMask",
+        "alarm_hour": "hour",
+        "alarm_minute": "minute",
+    }
+    for key, value in payload.items():
+        if key in simple:
+            new[simple[key]] = value
+        elif key.startswith("alarm_weekly_day") and key.endswith("_hour"):
+            hours[int(key[len("alarm_weekly_day")])] = value
+        elif key.startswith("alarm_weekly_day") and key.endswith("_minute"):
+            minutes[int(key[len("alarm_weekly_day")])] = value
+    new["weeklyHours"], new["weeklyMinutes"] = hours, minutes
+    return new
+
+
+def alarm_overrides(alarm: dict[str, Any], payload: dict[str, Any]) -> dict[tuple[str, str], Any]:
+    """{("alarm", key): value} for what `payload` changes, to show at once."""
+    new = alarm_after(alarm, payload)
+    return {("alarm", key): value for key, value in new.items() if alarm.get(key) != value}

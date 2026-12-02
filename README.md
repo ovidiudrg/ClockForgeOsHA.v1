@@ -12,6 +12,7 @@ services for notifications, messages and synchronised light shows, and its own d
 - Home Assistant 2024.11 or later; the ClockForge logo shows from 2026.3 (it ships in `brand/`).
 - A ClockForge relay account and an integration token (see *Set up*).
 - Party on music needs a clock with a microphone (cf6) and firmware released after 2 December 2026.
+- New entities (party, alarm) appear after reloading the integration once the clock reports them.
 
 ## Entities, per clock
 
@@ -24,6 +25,8 @@ services for notifications, messages and synchronised light shows, and its own d
 | **Wake on motion** (switch), **Sleep after no motion** (number), **Motion**, **Occupancy** | Clocks with a radar. |
 | **Temperature / Humidity / Pressure / Illuminance** | The room sensors the clock has. |
 | **Outdoor temperature / humidity** | From the clock's weather. |
+| **Alarm** (switch), **Alarm time** (time), **Next alarm** (timestamp), **Alarm snooze** (switch) | The clock's alarm: on/off, its time, when it rings next, snooze. The Alarm switch's attributes carry the schedule (`days`, `times`, `weekly`). On a weekly schedule, setting the time sets it on every chosen day. |
+| **Alarm tune** (select) | Clocks that play melodies (cf4). |
 | **Cathode protection**, **Sync time**, **Stop alarm** (buttons) | Run once. |
 | **Online**, firmware, last report, Wi-Fi signal, uptime | Diagnostics. |
 
@@ -47,6 +50,18 @@ data:
   seconds: 8
 ```
 
+**`clockforge.set_alarm`**: the alarm on or off, its time and the weekdays it rings on (all seven is
+every day; fewer, a weekly schedule with that time on each of them), snooze.
+
+```yaml
+action: clockforge.set_alarm
+data:
+  device_id: <one or more clocks>
+  enabled: true
+  time: "07:30"
+  days: [mon, tue, wed, thu, fri]
+```
+
 **`clockforge.show_message`**: a short text on clocks that can show letters (VFD), for 1-600 s.
 
 **`clockforge.play_show`**: the same show on several clocks, starting at the same moment on each
@@ -66,6 +81,9 @@ The integration brings its own card; nothing to install or add under *Resources*
 - **Effect**: a menu of the clock's effects, the current one ticked.
 - **Brightness**: LEDs and tubes, side by side; drag, click, or use the arrow keys. The tubes slider
   says which level it sets (*Tubes · night* / *Tubes · day*) when the clock uses auto night mode.
+- **Alarm**: the alarm time in large digits (tap it to change it), when it rings next
+  (*Next · Tomorrow 07:30*), an on/off switch, the seven weekdays to tap on or off (each day's time
+  under it when they differ), *Every day* / *Weekdays* / *Weekends*, and snooze.
 - **Readings**: temperature, humidity and motion, when the clock has them.
 
 In YAML:

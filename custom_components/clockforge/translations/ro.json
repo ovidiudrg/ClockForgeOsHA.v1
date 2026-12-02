@@ -52,6 +52,29 @@
             "name": "BPM"
           }
         }
+      },
+      "alarm": {
+        "name": "Alarmă",
+        "state_attributes": {
+          "time": {
+            "name": "Ora"
+          },
+          "days": {
+            "name": "Zile"
+          },
+          "times": {
+            "name": "Ore"
+          },
+          "weekly": {
+            "name": "Săptămânal"
+          },
+          "snooze": {
+            "name": "Amânare"
+          }
+        }
+      },
+      "alarm_snooze": {
+        "name": "Amânare alarmă"
       }
     },
     "number": {
@@ -102,6 +125,9 @@
       },
       "last_seen": {
         "name": "Ultimul raport"
+      },
+      "next_alarm": {
+        "name": "Următoarea alarmă"
       }
     },
     "binary_sensor": {
@@ -129,6 +155,14 @@
     "select": {
       "led_effect": {
         "name": "Efect LED-uri"
+      },
+      "alarm_tune": {
+        "name": "Melodie alarmă"
+      }
+    },
+    "time": {
+      "alarm_time": {
+        "name": "Ora alarmei"
       }
     }
   },
@@ -218,6 +252,32 @@
           "description": "Sau o oră în următoarele 24 de ore."
         }
       }
+    },
+    "set_alarm": {
+      "name": "Setează alarma",
+      "description": "Pornește sau oprește alarma, ora ei și zilele în care sună.",
+      "fields": {
+        "device_id": {
+          "name": "Ceasuri",
+          "description": "Ceasurile de setat."
+        },
+        "enabled": {
+          "name": "Pornită",
+          "description": "Pornește sau oprește alarma."
+        },
+        "time": {
+          "name": "Ora",
+          "description": "Ora alarmei (în fiecare zi aleasă)."
+        },
+        "days": {
+          "name": "Zile",
+          "description": "Zilele în care sună; toate șapte înseamnă zilnic."
+        },
+        "snooze": {
+          "name": "Amânare",
+          "description": "Amânare când e oprită prin atingere."
+        }
+      }
     }
   },
   "selector": {
@@ -225,6 +285,17 @@
       "options": {
         "celebration": "Sărbătoare",
         "lights": "Joc de lumini"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Luni",
+        "tue": "Marți",
+        "wed": "Miercuri",
+        "thu": "Joi",
+        "fri": "Vineri",
+        "sat": "Sâmbătă",
+        "sun": "Duminică"
       }
     }
   }

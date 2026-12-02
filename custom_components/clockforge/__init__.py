@@ -36,6 +36,7 @@ from .const import (
     PLATFORMS,
     SERVICE_NOTIFY,
     SERVICE_PLAY_SHOW,
+    SERVICE_SET_ALARM,
     SERVICE_SHOW_MESSAGE,
 )
 from .coordinator import ClockForgeCoordinator
@@ -47,6 +48,9 @@ from .model import (
     MAX_SHOW_SECONDS,
     MIN_SHOW_SECONDS,
     SHOWS,
+    WEEKDAYS,
+    alarm_overrides,
+    alarm_payload,
     effect_id,
     message_payload,
     notify_payload,
@@ -54,6 +58,16 @@ from .model import (
 )
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+SET_ALARM_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("enabled"): cv.boolean,
+        vol.Optional("time"): cv.time,
+        vol.Optional("days"): vol.All(cv.ensure_list, [vol.In(WEEKDAYS)], vol.Length(min=1)),
+        vol.Optional("snooze"): cv.boolean,
+    }
+)
 
 SHOW_MESSAGE_SCHEMA = vol.Schema(
     {
@@ -179,7 +193,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         for coordinator, uid, payload in _show_payloads(clocks, call.data, at_ms):
             await coordinator.async_command(uid, "playShow", payload)
 
+    async def set_alarm(call: ServiceCall) -> None:
+        at = call.data.get("time")
+        for coordinator, uid in _resolve_devices(hass, call.data[ATTR_DEVICE_ID]):
+            alarm = (coordinator.data or {}).get(uid, {}).get("alarm") or {}
+            if alarm.get("enabled") is None:
+                raise ServiceValidationError(f"{uid} does not report its alarm (older firmware?)")
+            payload = alarm_payload(
+                alarm,
+                enabled=call.data.get("enabled"),
+                time=(at.hour, at.minute) if at else None,
+                days=call.data.get("days"),
+                snooze=call.data.get("snooze"),
+            )
+            if payload:
+                await coordinator.async_command(uid, "applySettings", payload, alarm_overrides(alarm, payload))
+
     hass.services.async_register(DOMAIN, SERVICE_PLAY_SHOW, play_show, schema=PLAY_SHOW_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_SET_ALARM, set_alarm, schema=SET_ALARM_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SHOW_MESSAGE, show_message, schema=SHOW_MESSAGE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_NOTIFY, notify, schema=NOTIFY_SCHEMA)
     await _async_register_card(hass)

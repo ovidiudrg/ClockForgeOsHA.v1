@@ -23,6 +23,10 @@ const ROLES = {
   motion: ["binary_sensor", "motion"],
   online: ["binary_sensor", "online"],
   party: ["switch", "party", "party_on_music"],
+  alarm: ["switch", "alarm"],
+  alarmSnooze: ["switch", "alarm_snooze"],
+  alarmTime: ["time", "alarm_time"],
+  nextAlarm: ["sensor", "next_alarm"],
 };
 
 // Longer keys that end like a role's key: never taken for that role by the entity id.
@@ -89,6 +93,41 @@ export function percentOf(value, min, max) {
   const v = Number(value);
   if (!Number.isFinite(v) || max <= min) return 0;
   return Math.round(Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)));
+}
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/** The days list after tapping `day`; never empty (the last day stays). */
+export function toggleDay(days, day) {
+  const set = new Set(days || []);
+  if (set.has(day)) {
+    if (set.size === 1) return [...set];
+    set.delete(day);
+  } else {
+    set.add(day);
+  }
+  return WEEKDAYS.filter((d) => set.has(d));
+}
+
+/** "Today 07:30", "Tomorrow 07:30" or "Mon 07:30" for the next alarm, in `timeZone`. */
+export function nextAlarmText(iso, now, timeZone, language = "en", hour12 = false) {
+  const when = new Date(iso);
+  if (!iso || Number.isNaN(when.getTime())) return "";
+  const dayKey = (d) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const time = new Intl.DateTimeFormat(language, { timeZone, hour: "2-digit", minute: "2-digit", hour12 }).format(when);
+  const days = Math.round((Date.parse(dayKey(when)) - Date.parse(dayKey(now))) / 86400000);
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Tomorrow ${time}`;
+  const weekday = new Intl.DateTimeFormat(language, { timeZone, weekday: "short" }).format(when);
+  return `${weekday} ${time}`;
+}
+
+/** One-letter weekday names, Monday first, in `language`. */
+export function weekdayLetters(language = "en") {
+  const monday = Date.UTC(2026, 0, 5);
+  return WEEKDAYS.map((_, i) =>
+    new Intl.DateTimeFormat(language, { weekday: "narrow", timeZone: "UTC" }).format(new Date(monday + i * 86400000))
+  );
 }
 
 const STYLE = `
@@ -185,6 +224,40 @@ const STYLE = `
   .menu button ha-icon { --mdc-icon-size: 18px; color: rgb(var(--cf-c, 255, 138, 42)); visibility: hidden; }
   .menu button.current ha-icon { visibility: visible; }
 
+  .alarm { display: grid; gap: 10px; padding: 12px; border-radius: var(--cf-radius); background: var(--cf-tint); }
+  .al-top { display: flex; align-items: center; gap: 12px; }
+  .al-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%;
+    background: rgba(var(--cf-a), .16); color: rgb(var(--cf-a)); transition: background .2s, color .2s; }
+  .al-icon ha-icon { --mdc-icon-size: 20px; }
+  .alarm.off .al-icon { background: var(--cf-tint); color: var(--secondary-text-color); }
+  .al-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .al-time { position: relative; align-self: flex-start; font: 300 32px/1.05 "Roboto", "Segoe UI", sans-serif;
+    letter-spacing: .5px; color: var(--primary-text-color); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .alarm.off .al-time { color: var(--secondary-text-color); }
+  .al-time input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .al-next { font-size: 12px; color: var(--secondary-text-color); }
+  .toggle { position: relative; width: 44px; height: 24px; flex: none; border: none; border-radius: 12px; padding: 0;
+    background: rgba(var(--rgb-primary-text-color, 225, 225, 225), .18); cursor: pointer; transition: background .2s; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .2s; }
+  .toggle.on { background: rgb(var(--cf-a)); }
+  .toggle.on::after { transform: translateX(20px); }
+  .toggle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-color); }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 38px;
+    border: none; border-radius: 10px; background: rgba(var(--rgb-primary-text-color, 225, 225, 225), .05);
+    color: var(--secondary-text-color); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+  .day small { font-size: 9px; font-weight: 400; opacity: .85; }
+  .day.on { background: rgba(var(--cf-a), .2); color: rgb(var(--cf-a)); box-shadow: inset 0 0 0 1px rgba(var(--cf-a), .45); }
+  .alarm.off .day.on { background: rgba(var(--rgb-primary-text-color, 225, 225, 225), .10); color: var(--primary-text-color); box-shadow: none; }
+  .day:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-color); }
+  .al-foot { display: flex; align-items: center; gap: 8px; }
+  .al-mode { flex: 1; font-size: 12px; color: var(--secondary-text-color); }
+  .pill { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: none; border-radius: 14px;
+    background: rgba(var(--rgb-primary-text-color, 225, 225, 225), .06); color: var(--secondary-text-color); font: inherit; font-size: 12px; cursor: pointer; }
+  .pill ha-icon { --mdc-icon-size: 16px; }
+  .pill.on { background: rgba(var(--cf-a), .18); color: rgb(var(--cf-a)); }
+
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 14px;
     background: var(--cf-tint); font-size: 12px; color: var(--primary-text-color); }
@@ -227,6 +300,21 @@ const HTML = `
     <div class="slider sl-tubes" tabindex="0" role="slider" aria-label="Tube brightness" aria-valuemin="0" aria-valuemax="100">
       <div class="fill"></div><div class="row"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><span class="label">Tubes</span><span class="value"></span></div>
     </div>
+    </div>
+    <div class="alarm hidden">
+      <div class="al-top">
+        <div class="al-icon"><ha-icon icon="mdi:alarm"></ha-icon></div>
+        <div class="al-main">
+          <label class="al-time"><span class="al-time-text">--:--</span><input type="time" aria-label="Alarm time"></label>
+          <span class="al-next"></span>
+        </div>
+        <button class="toggle al-toggle" role="switch" aria-label="Alarm"></button>
+      </div>
+      <div class="days"></div>
+      <div class="al-foot">
+        <span class="al-mode"></span>
+        <button class="pill al-snooze"><ha-icon icon="mdi:alarm-snooze"></ha-icon><span>Snooze</span></button>
+      </div>
     </div>
     <div class="chips"></div>
   </div></ha-card>`;
@@ -290,6 +378,8 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
         digits: [...this.shadowRoot.querySelectorAll(".digit")], underglow: $(".underglow"), ledline: $(".ledline"),
         cTubes: $(".c-tubes"), cLeds: $(".c-leds"), cParty: $(".c-party"), sEffect: $(".s-effect"), effectBtn: $(".select"), effectNow: $(".current"), menu: $(".menu"),
         slLeds: $(".sl-leds"), slTubes: $(".sl-tubes"), chips: $(".chips"),
+        alarm: $(".alarm"), alTimeText: $(".al-time-text"), alTimeInput: $(".al-time input"), alNext: $(".al-next"),
+        alToggle: $(".al-toggle"), days: $(".days"), alMode: $(".al-mode"), alSnooze: $(".al-snooze"),
       };
       const e = this._el;
       const toggleTubes = () => this._call("switch", "toggle", { entity_id: this._entities.tubes });
@@ -298,6 +388,36 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.cTubes.addEventListener("click", toggleTubes);
       e.cLeds.addEventListener("click", () => this._call("light", "toggle", { entity_id: this._entities.leds }));
       e.cParty.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.party }));
+      e.alToggle.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.alarm }));
+      e.alSnooze.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.alarmSnooze }));
+      e.alTimeInput.addEventListener("change", () => {
+        if (!e.alTimeInput.value) return;
+        this._call("time", "set_value", { entity_id: this._entities.alarmTime, time: `${e.alTimeInput.value}:00` });
+      });
+      e.alTimeInput.addEventListener("click", () => {
+        try {
+          e.alTimeInput.showPicker();
+        } catch (_err) {
+          /* the browser opens its own picker */
+        }
+      });
+      const letters = weekdayLetters((this._hass && this._hass.locale && this._hass.locale.language) || "en");
+      e.days.replaceChildren(
+        ...WEEKDAYS.map((day, i) => {
+          const b = document.createElement("button");
+          b.className = "day";
+          b.dataset.day = day;
+          b.setAttribute("aria-label", day);
+          b.append(Object.assign(document.createElement("span"), { textContent: letters[i] }), document.createElement("small"));
+          b.addEventListener("click", () => {
+            const alarm = this._state("alarm");
+            if (!alarm) return;
+            const days = toggleDay(alarm.attributes.days, day);
+            this._hass.callService("clockforge", "set_alarm", { device_id: this._config.device_id, days });
+          });
+          return b;
+        })
+      );
       const setOpen = (open) => {
         e.sEffect.classList.toggle("open", open);
         e.effectBtn.setAttribute("aria-expanded", String(open));
@@ -377,6 +497,46 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       const hour12 = this._hass.locale && this._hass.locale.time_format === "12";
       const digits = timeDigits(new Date(), tz, hour12);
       this._el.digits.forEach((el, i) => (el.textContent = digits[i] === " " ? "" : digits[i]));
+    }
+
+    _renderAlarm(vfd) {
+      const e = this._el;
+      const alarm = this._state("alarm");
+      e.alarm.classList.toggle("hidden", !alarm);
+      if (!alarm) return;
+      const usable = alarm.state !== "unavailable";
+      const on = alarm.state === "on";
+      const a = alarm.attributes;
+      e.alarm.style.setProperty("--cf-a", rgbVar(vfd ? [61, 240, 208] : TUBE_AMBER));
+      e.alarm.classList.toggle("off", !on);
+      e.alToggle.classList.toggle("on", on);
+      e.alToggle.setAttribute("aria-checked", String(on));
+      e.alToggle.disabled = !usable;
+      e.alTimeText.textContent = a.time || "--:--";
+      if (this.shadowRoot.activeElement !== e.alTimeInput) e.alTimeInput.value = a.time || "";
+      e.alTimeInput.disabled = !usable || !this._entities.alarmTime;
+      const next = this._state("nextAlarm");
+      const hass = this._hass;
+      const tz = hass.config && hass.config.time_zone;
+      const lang = (hass.locale && hass.locale.language) || "en";
+      const hour12 = hass.locale && hass.locale.time_format === "12";
+      const nextText = on && next && next.state && next.state !== "unknown" ? nextAlarmText(next.state, new Date(), tz, lang, hour12) : "";
+      e.alNext.textContent = on ? (nextText ? `Next · ${nextText}` : "On") : "Off";
+      const days = new Set(a.days || []);
+      const times = a.times || {};
+      const distinct = new Set(Object.values(times)).size > 1;
+      e.days.querySelectorAll(".day").forEach((b) => {
+        const day = b.dataset.day;
+        b.classList.toggle("on", days.has(day));
+        b.setAttribute("aria-pressed", String(days.has(day)));
+        b.disabled = !usable;
+        b.querySelector("small").textContent = distinct && days.has(day) ? times[day] || "" : "";
+      });
+      e.alMode.textContent = days.size === 7 ? "Every day" : days.size === 5 && !days.has("sat") && !days.has("sun") ? "Weekdays" : days.size === 2 && days.has("sat") && days.has("sun") ? "Weekends" : `${days.size} days a week`;
+      const snooze = this._state("alarmSnooze");
+      e.alSnooze.classList.toggle("hidden", !snooze);
+      e.alSnooze.classList.toggle("on", Boolean(snooze && snooze.state === "on"));
+      e.alSnooze.disabled = !usable;
     }
 
     _render() {
@@ -478,6 +638,8 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       if (tbUsable && !e.slTubes._dragging) {
         e.slTubes._show(percentOf(tb.state, Number(tb.attributes.min ?? 10), Number(tb.attributes.max ?? 100)));
       }
+
+      this._renderAlarm(vfd);
 
       const chips = [];
       const reading = (role, icon) => {

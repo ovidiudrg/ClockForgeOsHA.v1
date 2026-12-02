@@ -13,6 +13,7 @@ SCAN_INTERVAL = timedelta(seconds=30)
 SERVICE_SHOW_MESSAGE = "show_message"
 SERVICE_NOTIFY = "notify"
 SERVICE_PLAY_SHOW = "play_show"
+SERVICE_SET_ALARM = "set_alarm"
 ATTR_SHOW = "show"
 ATTR_EFFECT = "effect"
 ATTR_START_IN = "start_in"
@@ -26,4 +27,4 @@ ATTR_PULSES = "pulses"
 ATTR_TUBES = "tubes"
 ATTR_BEEPS = "beeps"
 
-PLATFORMS = ["binary_sensor", "button", "light", "number", "select", "sensor", "switch"]
+PLATFORMS = ["binary_sensor", "button", "light", "number", "select", "sensor", "switch", "time"]

@@ -110,3 +110,50 @@ def test_show_payload_refuses_unknown_show_and_a_light_show_without_effect():
         model.show_payload(show="party", at_epoch_ms=0)
     with pytest.raises(ValueError, match="effect_required"):
         model.show_payload(show="lights", at_epoch_ms=0)
+
+
+# ---- Alarm ----------------------------------------------------------------------------------------
+
+WEEKLY = {
+    "enabled": True, "hour": 6, "minute": 0, "weekly": True, "daysMask": 62,  # Mon-Fri
+    "weeklyHours": [9, 7, 7, 7, 7, 7, 9], "weeklyMinutes": [0, 30, 30, 30, 30, 15, 0], "snooze": True,
+}
+DAILY = {"enabled": True, "hour": 6, "minute": 45, "weekly": False, "daysMask": 0}
+
+
+def test_alarm_days_and_times_monday_first():
+    assert model.alarm_days(WEEKLY) == ["mon", "tue", "wed", "thu", "fri"]
+    assert model.alarm_day_times(WEEKLY)["fri"] == "07:15"
+    assert model.alarm_time(WEEKLY) == (7, 30)
+    assert model.alarm_days(DAILY) == list(model.WEEKDAYS)
+    assert model.alarm_time(DAILY) == (6, 45)
+
+
+def test_next_alarm_skips_days_off_and_times_past():
+    from datetime import datetime, timezone
+
+    friday_8am = datetime(2026, 12, 4, 8, 0, tzinfo=timezone.utc)  # a Friday, after 07:15
+    assert model.next_alarm(WEEKLY, friday_8am) == datetime(2026, 12, 7, 7, 30, tzinfo=timezone.utc)
+    friday_7am = datetime(2026, 12, 4, 7, 0, tzinfo=timezone.utc)
+    assert model.next_alarm(WEEKLY, friday_7am) == datetime(2026, 12, 4, 7, 15, tzinfo=timezone.utc)
+    assert model.next_alarm({**WEEKLY, "enabled": False}, friday_7am) is None
+    assert model.next_alarm(DAILY, friday_8am) == datetime(2026, 12, 5, 6, 45, tzinfo=timezone.utc)
+
+
+def test_alarm_payload_days_and_time():
+    weekdays = model.alarm_payload(DAILY, days=["mon", "tue", "wed", "thu", "fri"], time=(7, 0))
+    assert weekdays["alarm_weekly_enabled"] is True and weekdays["alarm_weekly_enabled_mask"] == 62
+    assert weekdays["alarm_weekly_day1_hour"] == 7 and "alarm_weekly_day0_hour" not in weekdays
+    every_day = model.alarm_payload(WEEKLY, days=list(model.WEEKDAYS))
+    assert every_day == {"alarm_weekly_enabled": False, "alarm_hour": 7, "alarm_minute": 30}
+    assert model.alarm_payload(DAILY, time=(5, 50)) == {"alarm_hour": 5, "alarm_minute": 50}
+    weekly_time = model.alarm_payload(WEEKLY, time=(8, 0))
+    assert weekly_time["alarm_weekly_day5_hour"] == 8 and "alarm_weekly_day6_hour" not in weekly_time
+    assert model.alarm_payload(DAILY, enabled=False) == {"alarm_enabled": False}
+
+
+def test_alarm_needs_a_day():
+    import pytest
+
+    with pytest.raises(ValueError):
+        model.alarm_payload(DAILY, days=[])

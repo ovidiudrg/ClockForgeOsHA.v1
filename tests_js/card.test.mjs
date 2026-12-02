@@ -67,3 +67,23 @@ test("the party switch is found by its entity id when the frontend has no transl
     party: "switch.clockforge_cf6_party_on_music",
   });
 });
+
+import { nextAlarmText, toggleDay, weekdayLetters } from "../custom_components/clockforge/frontend/clockforge-card.js";
+
+test("tapping a day adds or removes it, Monday first, never leaving none", () => {
+  assert.deepEqual(toggleDay(["fri", "mon"], "wed"), ["mon", "wed", "fri"]);
+  assert.deepEqual(toggleDay(["mon", "wed"], "mon"), ["wed"]);
+  assert.deepEqual(toggleDay(["sun"], "sun"), ["sun"]);
+});
+
+test("the next alarm reads today, tomorrow or the weekday, in Home Assistant's zone", () => {
+  const now = new Date("2026-12-04T20:00:00Z"); // Friday 22:00 in Bucharest
+  assert.equal(nextAlarmText("2026-12-05T05:30:00Z", now, "Europe/Bucharest"), "Tomorrow 07:30");
+  assert.equal(nextAlarmText("2026-12-04T21:30:00Z", now, "Europe/Bucharest"), "Today 23:30");
+  assert.equal(nextAlarmText("2026-12-07T05:30:00Z", now, "Europe/Bucharest"), "Mon 07:30");
+  assert.equal(nextAlarmText("unknown", now, "UTC"), "");
+});
+
+test("weekday letters start on Monday", () => {
+  assert.deepEqual(weekdayLetters("en"), ["M", "T", "W", "T", "F", "S", "S"]);
+});

@@ -10,12 +10,17 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import ClockForgeCoordinator
 from .entity import ClockForgeEntity
-from .model import effect_id, effect_label, effect_list, light_settings
+from .model import alarm_tunes, effect_id, effect_label, effect_list, light_settings
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: ClockForgeCoordinator = entry.runtime_data
     async_add_entities(ClockForgeLedEffect(coordinator, uid) for uid in coordinator.data)
+    async_add_entities(
+        ClockForgeAlarmTune(coordinator, uid)
+        for uid, device in coordinator.data.items()
+        if (device.get("alarm") or {}).get("tuneSupported") and alarm_tunes(device.get("profile"))
+    )
 
 
 class ClockForgeLedEffect(ClockForgeEntity, SelectEntity):
@@ -40,3 +45,25 @@ class ClockForgeLedEffect(ClockForgeEntity, SelectEntity):
             light_settings(on=True, mode=mode),
             {("lighting", "enabled"): True, ("lighting", "mode"): mode},
         )
+
+
+class ClockForgeAlarmTune(ClockForgeEntity, SelectEntity):
+    """The melody the alarm plays, on clocks that have melodies."""
+
+    _attr_translation_key = "alarm_tune"
+
+    def __init__(self, coordinator: ClockForgeCoordinator, uid: str) -> None:
+        super().__init__(coordinator, uid, "alarm_tune")
+        self._tunes = dict(alarm_tunes(self.device.get("profile")))
+        self._attr_options = list(self._tunes.values())
+
+    @property
+    def current_option(self) -> str | None:
+        return self._tunes.get(self.section("alarm").get("tune"))
+
+    async def async_select_option(self, option: str) -> None:
+        tune = next((number for number, name in self._tunes.items() if name == option), None)
+        if tune is None:
+            raise HomeAssistantError(f"This clock has no tune called {option}")
+        await self.coordinator.async_command(self.uid, "applySettings", {"alarm_tune": tune}, {("alarm", "tune"): tune})
+

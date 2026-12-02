@@ -25,9 +25,11 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .coordinator import ClockForgeCoordinator
 from .entity import ClockForgeEntity
+from .model import next_alarm
 
 
 def _get(section: str, key: str) -> Callable[[dict[str, Any]], Any]:
@@ -114,6 +116,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         for description in SENSORS
         if not description.only_if_present or description.value(device) is not None
     )
+    async_add_entities(
+        ClockForgeNextAlarm(coordinator, uid)
+        for uid, device in coordinator.data.items()
+        if (device.get("alarm") or {}).get("enabled") is not None
+    )
+
+
+class ClockForgeNextAlarm(ClockForgeEntity, SensorEntity):
+    """When the alarm rings next (the clock keeps Home Assistant's time zone); empty when it is off."""
+
+    _attr_translation_key = "next_alarm"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: ClockForgeCoordinator, uid: str) -> None:
+        super().__init__(coordinator, uid, "next_alarm")
+
+    @property
+    def native_value(self) -> datetime | None:
+        return next_alarm(self.section("alarm"), dt_util.now())
 
 
 class ClockForgeSensor(ClockForgeEntity, SensorEntity):

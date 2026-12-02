@@ -52,6 +52,29 @@
             "name": "BPM"
           }
         }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "time": {
+            "name": "Time"
+          },
+          "days": {
+            "name": "Days"
+          },
+          "times": {
+            "name": "Times"
+          },
+          "weekly": {
+            "name": "Weekly"
+          },
+          "snooze": {
+            "name": "Snooze"
+          }
+        }
+      },
+      "alarm_snooze": {
+        "name": "Alarm snooze"
       }
     },
     "number": {
@@ -102,6 +125,9 @@
       },
       "last_seen": {
         "name": "Last report"
+      },
+      "next_alarm": {
+        "name": "Next alarm"
       }
     },
     "binary_sensor": {
@@ -129,6 +155,14 @@
     "select": {
       "led_effect": {
         "name": "LED effect"
+      },
+      "alarm_tune": {
+        "name": "Alarm tune"
+      }
+    },
+    "time": {
+      "alarm_time": {
+        "name": "Alarm time"
       }
     }
   },
@@ -218,6 +252,32 @@
           "description": "Or a time within the next 24 hours."
         }
       }
+    },
+    "set_alarm": {
+      "name": "Set alarm",
+      "description": "Turn the alarm on or off, set its time and the weekdays it rings on.",
+      "fields": {
+        "device_id": {
+          "name": "Clocks",
+          "description": "The clocks to set."
+        },
+        "enabled": {
+          "name": "On",
+          "description": "Turn the alarm on or off."
+        },
+        "time": {
+          "name": "Time",
+          "description": "The alarm time (on every chosen day)."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The weekdays it rings on; all seven is every day."
+        },
+        "snooze": {
+          "name": "Snooze",
+          "description": "Snooze when stopped by touch."
+        }
+      }
     }
   },
   "selector": {
@@ -225,6 +285,17 @@
       "options": {
         "celebration": "Celebration",
         "lights": "Light show"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
       }
     }
   }

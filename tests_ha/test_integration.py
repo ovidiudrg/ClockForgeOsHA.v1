@@ -33,6 +33,11 @@ CF6 = {
     "outdoor": {"temperature": 4.5, "humidity": 80, "pressure": 1012},
     "system": {"uptimeSeconds": 3600, "rssiDbm": -58, "freeHeapBytes": 90000, "minFreeHeapBytes": 41000},
     "sound": {"available": True, "partyAuto": True, "party": True, "music": True, "bpm": 124},
+    "alarm": {
+        "enabled": True, "hour": 6, "minute": 0, "weekly": True, "daysMask": 62,
+        "weeklyHours": [9, 7, 7, 7, 7, 7, 9], "weeklyMinutes": [0, 30, 30, 30, 30, 15, 0],
+        "snooze": True, "tune": 0, "tuneSupported": True,
+    },
 }
 CF4 = {
     **copy.deepcopy(CF6),
@@ -344,3 +349,45 @@ async def test_tube_brightness_follows_the_setting_in_use(hass: HomeAssistant, a
     )
     assert commands(aioclient_mock)[-1] == {"commandType": "setTubeBrightness", "payload": {"value": 30}}
     assert hass.states.get("number.living_room_tube_brightness").state == "30", "shown at once"
+
+
+async def test_alarm_entities_show_the_schedule(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    alarm = hass.states.get("switch.living_room_alarm")
+    assert alarm.state == "on"
+    assert alarm.attributes["days"] == ["mon", "tue", "wed", "thu", "fri"]
+    assert alarm.attributes["times"]["fri"] == "07:15" and alarm.attributes["time"] == "07:30"
+    assert hass.states.get("time.living_room_alarm_time").state == "07:30:00"
+    assert hass.states.get("switch.living_room_alarm_snooze").state == "on"
+    assert hass.states.get("sensor.living_room_next_alarm").state not in ("unknown", "unavailable")
+    assert hass.states.get("select.living_room_alarm_tune") is None, "cf6 only beeps"
+
+
+async def test_alarm_time_on_a_weekly_schedule_sets_every_chosen_day(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    await hass.services.async_call(
+        "time", "set_value", {ATTR_ENTITY_ID: "time.living_room_alarm_time", "time": "06:40:00"}, blocking=True
+    )
+    payload = commands(aioclient_mock)[-1]["payload"]
+    assert payload["alarm_weekly_day1_hour"] == 6 and payload["alarm_weekly_day5_minute"] == 40
+    assert "alarm_weekly_day0_hour" not in payload, "Sunday is off"
+    assert hass.states.get("switch.living_room_alarm").attributes["times"]["fri"] == "06:40", "shown at once"
+
+
+async def test_set_alarm_service_days_and_time(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    cf6 = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, CF6["uid"])})
+    await hass.services.async_call(
+        DOMAIN, "set_alarm", {"device_id": [cf6.id], "time": "08:00", "days": ["sat", "sun"]}, blocking=True
+    )
+    payload = commands(aioclient_mock)[-1]["payload"]
+    assert payload["alarm_weekly_enabled"] is True and payload["alarm_weekly_enabled_mask"] == 65
+    assert payload["alarm_weekly_day0_hour"] == 8 and payload["alarm_weekly_day6_hour"] == 8
+    alarm = hass.states.get("switch.living_room_alarm")
+    assert alarm.attributes["days"] == ["sat", "sun"]
+
+    await hass.services.async_call(DOMAIN, "set_alarm", {"device_id": [cf6.id], "enabled": False}, blocking=True)
+    assert commands(aioclient_mock)[-1]["payload"] == {"alarm_enabled": False}
+    assert hass.states.get("switch.living_room_alarm").state == "off"
+    assert hass.states.get("sensor.living_room_next_alarm").state == "unknown", "no next alarm when off"
+
