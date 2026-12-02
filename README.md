@@ -18,6 +18,20 @@ is installed on the clocks and no port is opened.
 - Buttons: **cathode protection**, **sync time**, **stop alarm**.
 - Diagnostics: online, firmware, last report, Wi-Fi signal, uptime.
 - Service **`clockforge.show_message`**: a short text on clocks that can show letters (VFD).
+- A **dashboard card** (see below).
+
+## Dashboard card
+
+The integration brings its own card, no separate install: edit a dashboard → *Add card* → **ClockForge**,
+pick the clock. It shows the clock's six tubes with Home Assistant's time (nixie amber, or VFD
+blue-green on cf3), lit when the tubes are on; the LEDs in their colour; buttons for tubes and LEDs;
+the LED effect, LED and tube brightness; temperature, humidity and motion when the clock has them.
+Tapping the tubes turns them on or off. In YAML:
+
+```yaml
+type: custom:clockforge-card
+device_id: <the clock's device id>
+```
 
 The clocks report to the relay every minute, and a few seconds after a command on recent firmware;
 Home Assistant reads the relay every 30 seconds. What you change from Home Assistant shows at once.

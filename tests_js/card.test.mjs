@@ -1,0 +1,49 @@
+// Tests for the dashboard card's helpers. Run: node --test tests_js/
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { clockEntities, firstClockDevice, ledColour, timeDigits } from "../custom_components/clockforge/frontend/clockforge-card.js";
+
+const at = new Date("2026-12-02T21:05:09Z");
+
+test("the tubes show Home Assistant's time zone, not the browser's", () => {
+  assert.equal(timeDigits(at, "Europe/Bucharest"), "230509");
+  assert.equal(timeDigits(at, "UTC"), "210509");
+});
+
+test("12-hour time blanks the leading zero, as the clocks do", () => {
+  assert.equal(timeDigits(at, "America/New_York", true), " 40509");
+  assert.equal(timeDigits(new Date("2026-12-02T00:30:00Z"), "UTC", true), "123000");
+});
+
+const entities = {
+  "light.cf6_leds": { entity_id: "light.cf6_leds", device_id: "d6", platform: "clockforge", translation_key: "leds" },
+  "switch.cf6_tubes": { entity_id: "switch.cf6_tubes", device_id: "d6", platform: "clockforge", translation_key: "tubes" },
+  "switch.cf6_wake_on_motion": { entity_id: "switch.cf6_wake_on_motion", device_id: "d6", platform: "clockforge", translation_key: "wake_on_motion" },
+  "select.cf6_led_effect": { entity_id: "select.cf6_led_effect", device_id: "d6", platform: "clockforge" },
+  "sensor.cf6_outdoor_temperature": { entity_id: "sensor.cf6_outdoor_temperature", device_id: "d6", platform: "clockforge", translation_key: "outdoor_temperature" },
+  "sensor.cf6_temperature": { entity_id: "sensor.cf6_temperature", device_id: "d6", platform: "clockforge", translation_key: "temperature" },
+  "light.cf3_leds": { entity_id: "light.cf3_leds", device_id: "d3", platform: "clockforge", translation_key: "leds" },
+  "light.kitchen": { entity_id: "light.kitchen", device_id: "d6", platform: "hue", translation_key: "leds" },
+};
+
+test("each control finds its own clock's entity", () => {
+  assert.deepEqual(clockEntities(entities, "d6"), {
+    leds: "light.cf6_leds",
+    tubes: "switch.cf6_tubes",
+    effect: "select.cf6_led_effect",
+    temperature: "sensor.cf6_temperature",
+  });
+  assert.deepEqual(clockEntities(entities, "d3"), { leds: "light.cf3_leds" });
+});
+
+test("a new card starts on a ClockForge clock", () => {
+  assert.equal(firstClockDevice(entities), "d6");
+  assert.equal(firstClockDevice({ "light.kitchen": entities["light.kitchen"] }), undefined);
+});
+
+test("the LED dots take the light's colour, dark when off", () => {
+  assert.equal(ledColour({ state: "on", attributes: { rgb_color: [255, 255, 255] } }), "rgb(255, 255, 255)");
+  assert.equal(ledColour({ state: "off", attributes: { rgb_color: [255, 0, 0] } }), null);
+  assert.equal(ledColour(undefined), null);
+});

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import voluptuous as vol
 
@@ -181,7 +182,26 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_PLAY_SHOW, play_show, schema=PLAY_SHOW_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SHOW_MESSAGE, show_message, schema=SHOW_MESSAGE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_NOTIFY, notify, schema=NOTIFY_SCHEMA)
+    await _async_register_card(hass)
     return True
+
+
+CARD_FILE = Path(__file__).parent / "frontend" / "clockforge-card.js"
+CARD_URL = "/clockforge/clockforge-card.js"
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serves the dashboard card and loads it in every browser (no separate install)."""
+    if getattr(hass, "http", None) is None or "frontend" not in hass.config.components:
+        return  # no web UI (tests, headless setups): nothing to load the card into
+    from homeassistant.components.frontend import add_extra_js_url
+    from homeassistant.components.http import StaticPathConfig
+    from homeassistant.loader import async_get_integration
+
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)])
+    # The version in the query makes browsers fetch the new card after an update.
+    version = (await async_get_integration(hass, DOMAIN)).version
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
 
 
 def _coordinator_for(hass: HomeAssistant, device: dr.DeviceEntry | None) -> ClockForgeCoordinator | None:

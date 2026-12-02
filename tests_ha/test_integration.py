@@ -285,3 +285,29 @@ async def test_play_show_celebration(hass: HomeAssistant, aioclient_mock) -> Non
     await hass.services.async_call(DOMAIN, "play_show", {"device_id": [cf4.id], "show": "celebration"}, blocking=True)
     payload = commands(aioclient_mock)[-1]["payload"]
     assert "effect" not in payload and payload["show"] == "celebration" and payload["seconds"] == 30
+
+
+async def test_dashboard_card_is_served_and_loaded(hass: HomeAssistant) -> None:
+    from pathlib import Path
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from custom_components.clockforge import CARD_FILE, CARD_URL, _async_register_card
+
+    hass.config.components.add("frontend")
+    hass.http = MagicMock(async_register_static_paths=AsyncMock())
+    with patch("homeassistant.components.frontend.add_extra_js_url") as add_js:
+        await _async_register_card(hass)
+    (static,) = hass.http.async_register_static_paths.call_args.args[0]
+    assert static.url_path == CARD_URL and Path(static.path) == CARD_FILE and CARD_FILE.is_file()
+    url = add_js.call_args.args[1]
+    assert url.startswith(f"{CARD_URL}?v=") and url != f"{CARD_URL}?v=", "versioned, so browsers fetch a new card"
+
+
+async def test_no_card_without_a_web_ui(hass: HomeAssistant) -> None:
+    from unittest.mock import patch
+
+    from custom_components.clockforge import _async_register_card
+
+    with patch("homeassistant.components.frontend.add_extra_js_url") as add_js:
+        await _async_register_card(hass)
+    add_js.assert_not_called()
