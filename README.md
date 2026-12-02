@@ -20,6 +20,8 @@ is installed on the clocks and no port is opened.
 The clocks report to the relay every minute, and a few seconds after a command on recent firmware;
 Home Assistant reads the relay every 30 seconds. What you change from Home Assistant shows at once.
 
+The ClockForge logo shows in Home Assistant 2026.3 and later (the integration ships it in `brand/`).
+
 ## Set up
 
 1. Relay console → **Integrations** → *Create token*, copy it (it is shown only once).
