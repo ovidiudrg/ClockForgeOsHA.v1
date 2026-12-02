@@ -41,6 +41,17 @@
       },
       "wake_on_motion": {
         "name": "Wake on motion"
+      },
+      "party": {
+        "name": "Party on music",
+        "state_attributes": {
+          "playing": {
+            "name": "Playing"
+          },
+          "bpm": {
+            "name": "BPM"
+          }
+        }
       }
     },
     "number": {

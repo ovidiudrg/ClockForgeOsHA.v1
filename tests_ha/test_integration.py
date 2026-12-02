@@ -32,6 +32,7 @@ CF6 = {
     "sensors": {"temperature": 21.5, "humidity": 40, "pressure": None, "lux": None, "motion": False, "occupancy": True},
     "outdoor": {"temperature": 4.5, "humidity": 80, "pressure": 1012},
     "system": {"uptimeSeconds": 3600, "rssiDbm": -58, "freeHeapBytes": 90000, "minFreeHeapBytes": 41000},
+    "sound": {"available": True, "partyAuto": True, "party": True, "music": True, "bpm": 124},
 }
 CF4 = {
     **copy.deepcopy(CF6),
@@ -40,6 +41,7 @@ CF4 = {
     "profile": "cf4",
     "online": False,
     "sensors": {"temperature": None, "humidity": None, "pressure": None, "lux": None, "motion": None, "occupancy": None},
+    "sound": {"available": False, "partyAuto": None, "party": None, "music": None, "bpm": None},
 }
 
 
@@ -311,3 +313,15 @@ async def test_no_card_without_a_web_ui(hass: HomeAssistant) -> None:
     with patch("homeassistant.components.frontend.add_extra_js_url") as add_js:
         await _async_register_card(hass)
     add_js.assert_not_called()
+
+
+async def test_party_on_music_switch(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    party = hass.states.get("switch.living_room_party_on_music")
+    assert party.state == "on"
+    assert party.attributes["playing"] is True and party.attributes["bpm"] == 124
+    assert hass.states.get("switch.bedroom_party_on_music") is None, "no microphone on this clock"
+
+    await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: "switch.living_room_party_on_music"}, blocking=True)
+    assert commands(aioclient_mock)[-1] == {"commandType": "applySettings", "payload": {"extras_party_auto_enabled": False}}
+    assert hass.states.get("switch.living_room_party_on_music").state == "off", "shown at once"

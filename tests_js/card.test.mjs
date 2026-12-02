@@ -23,6 +23,7 @@ const entities = {
   "select.cf6_led_effect": { entity_id: "select.cf6_led_effect", device_id: "d6", platform: "clockforge" },
   "sensor.cf6_outdoor_temperature": { entity_id: "sensor.cf6_outdoor_temperature", device_id: "d6", platform: "clockforge", translation_key: "outdoor_temperature" },
   "sensor.cf6_temperature": { entity_id: "sensor.cf6_temperature", device_id: "d6", platform: "clockforge", translation_key: "temperature" },
+  "switch.cf6_party_on_music": { entity_id: "switch.cf6_party_on_music", device_id: "d6", platform: "clockforge", translation_key: "party" },
   "light.cf3_leds": { entity_id: "light.cf3_leds", device_id: "d3", platform: "clockforge", translation_key: "leds" },
   "light.kitchen": { entity_id: "light.kitchen", device_id: "d6", platform: "hue", translation_key: "leds" },
 };
@@ -33,6 +34,7 @@ test("each control finds its own clock's entity", () => {
     tubes: "switch.cf6_tubes",
     effect: "select.cf6_led_effect",
     temperature: "sensor.cf6_temperature",
+    party: "switch.cf6_party_on_music",
   });
   assert.deepEqual(clockEntities(entities, "d3"), { leds: "light.cf3_leds" });
 });

@@ -21,6 +21,7 @@ const ROLES = {
   humidity: ["sensor", "humidity"],
   motion: ["binary_sensor", "motion"],
   online: ["binary_sensor", "online"],
+  party: ["switch", "party"],
 };
 
 // Longer keys that end like a role's key: never taken for that role by the entity id.
@@ -141,6 +142,9 @@ const STYLE = `
   .hbtn ha-icon { --mdc-icon-size: 20px; }
   .hbtn.on { background: rgba(var(--cf-c), .2); color: rgb(var(--cf-c)); }
   .hbtn:disabled { opacity: .45; cursor: default; }
+  .hbtn.playing { animation: cf-beat .5s ease-in-out infinite alternate; }
+  @keyframes cf-beat { from { box-shadow: 0 0 0 0 rgba(var(--cf-c), .0); } to { box-shadow: 0 0 0 4px rgba(var(--cf-c), .35); } }
+  @media (prefers-reduced-motion: reduce) { .hbtn.playing { animation: none; box-shadow: 0 0 0 3px rgba(var(--cf-c), .35); } }
   .hbtn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-color); }
   .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
@@ -192,6 +196,7 @@ const HTML = `
       <div class="titles"><div class="name"></div><div class="sub"><span class="live"></span><span class="subtext"></span></div></div>
       <button class="hbtn c-tubes" aria-label="Tubes"><ha-icon icon="mdi:numeric"></ha-icon></button>
       <button class="hbtn c-leds" aria-label="LEDs"><ha-icon icon="mdi:led-strip-variant"></ha-icon></button>
+      <button class="hbtn c-party hidden" aria-label="Party on music"><ha-icon icon="mdi:party-popper"></ha-icon></button>
     </div>
     <div class="display" tabindex="0" role="button" aria-label="Tubes on or off">
       <div class="tubes">
@@ -279,7 +284,7 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       this._el = {
         card: $("ha-card"), name: $(".name"), live: $(".live"), subtext: $(".subtext"), display: $(".display"),
         digits: [...this.shadowRoot.querySelectorAll(".digit")], underglow: $(".underglow"), ledline: $(".ledline"),
-        cTubes: $(".c-tubes"), cLeds: $(".c-leds"), sEffect: $(".s-effect"), effectBtn: $(".select"), effectNow: $(".current"), menu: $(".menu"),
+        cTubes: $(".c-tubes"), cLeds: $(".c-leds"), cParty: $(".c-party"), sEffect: $(".s-effect"), effectBtn: $(".select"), effectNow: $(".current"), menu: $(".menu"),
         slLeds: $(".sl-leds"), slTubes: $(".sl-tubes"), chips: $(".chips"),
       };
       const e = this._el;
@@ -288,6 +293,7 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.display.addEventListener("keydown", (ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), toggleTubes()));
       e.cTubes.addEventListener("click", toggleTubes);
       e.cLeds.addEventListener("click", () => this._call("light", "toggle", { entity_id: this._entities.leds }));
+      e.cParty.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.party }));
       const setOpen = (open) => {
         e.sEffect.classList.toggle("open", open);
         e.effectBtn.setAttribute("aria-expanded", String(open));
@@ -391,7 +397,19 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       const effect = this._state("effect");
       const effectName = effect && effect.state !== "unavailable" && effect.state !== "unknown" ? effect.state : "";
       e.live.classList.toggle("on", isOnline);
-      e.subtext.textContent = [isOnline ? "Online" : "Offline", ledsRgb && effectName ? effectName : ""].filter(Boolean).join(" · ");
+      const party = this._state("party");
+      const partyUsable = Boolean(party && party.state !== "unavailable");
+      const partyOn = partyUsable && party.state === "on";
+      const playing = partyOn && party.attributes.playing === true;
+      const bpm = playing && party.attributes.bpm ? `Party · ${party.attributes.bpm} BPM` : playing ? "Party" : "";
+      e.subtext.textContent = [isOnline ? "Online" : "Offline", bpm || (ledsRgb && effectName ? effectName : "")].filter(Boolean).join(" · ");
+      e.cParty.classList.toggle("hidden", !party);
+      e.cParty.classList.toggle("on", partyOn);
+      e.cParty.classList.toggle("playing", playing);
+      e.cParty.disabled = !partyUsable;
+      e.cParty.style.setProperty("--cf-c", rgbVar([171, 71, 188]));
+      e.cParty.title = `Party on music: ${!party ? "—" : !partyUsable ? "unavailable" : partyOn ? (playing ? "playing now" : "on") : "off"}`;
+      e.cParty.setAttribute("aria-pressed", String(partyOn));
 
       const tubes = this._state("tubes");
       const tubesOn = Boolean(tubes && tubes.state === "on");

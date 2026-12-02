@@ -21,6 +21,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.append(ClockForgeTubes(coordinator, uid))
         if (device.get("sensors") or {}).get("motion") is not None:
             entities.append(ClockForgeWakeOnMotion(coordinator, uid))
+        if (device.get("sound") or {}).get("available"):
+            entities.append(ClockForgeParty(coordinator, uid))
     async_add_entities(entities)
 
 
@@ -58,6 +60,35 @@ class ClockForgeWakeOnMotion(ClockForgeEntity, SwitchEntity):
     async def _set(self, on: bool) -> None:
         await self.coordinator.async_command(
             self.uid, "applySettings", {"wake_on_motion_enabled": on}, {("display", "wakeOnMotion"): on}
+        )
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)
+
+
+class ClockForgeParty(ClockForgeEntity, SwitchEntity):
+    """Party on music (clocks with a microphone): the LEDs follow music with a steady beat."""
+
+    _attr_translation_key = "party"
+
+    def __init__(self, coordinator: ClockForgeCoordinator, uid: str) -> None:
+        super().__init__(coordinator, uid, "party")
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.section("sound").get("partyAuto")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        sound = self.section("sound")
+        return {"playing": bool(sound.get("party")), "bpm": sound.get("bpm") if sound.get("party") else None}
+
+    async def _set(self, on: bool) -> None:
+        await self.coordinator.async_command(
+            self.uid, "applySettings", {"extras_party_auto_enabled": on}, {("sound", "partyAuto"): on}
         )
 
     async def async_turn_on(self, **kwargs: Any) -> None:

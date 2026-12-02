@@ -41,6 +41,17 @@
       },
       "wake_on_motion": {
         "name": "Trezire la mișcare"
+      },
+      "party": {
+        "name": "Party pe muzică",
+        "state_attributes": {
+          "playing": {
+            "name": "Rulează acum"
+          },
+          "bpm": {
+            "name": "BPM"
+          }
+        }
       }
     },
     "number": {
