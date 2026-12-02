@@ -8,6 +8,8 @@ is installed on the clocks and no port is opened.
 
 - **LEDs**: a light with on/off, colour, brightness and the clock's effects (NeoPixel clocks get all
   of them, PWM clocks such as cf4 the ones their LEDs can show).
+- **LED effect**: the same effects as a list of its own, for the device page and dashboards; picking
+  one turns the LEDs on with it.
 - **Tubes** on/off and **tube brightness**.
 - **Wake on motion** and **sleep after no motion** (clocks with a radar), **motion** and
   **occupancy**.
