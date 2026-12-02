@@ -88,7 +88,7 @@ export function percentOf(value, min, max) {
 
 const STYLE = `
   :host { --cf-radius: 12px; --cf-tint: rgba(var(--rgb-primary-text-color, 225, 225, 225), 0.06); }
-  ha-card { overflow: hidden; }
+  ha-card { overflow: visible; }
   .wrap { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 
   .head { display: flex; align-items: center; gap: 12px; }
@@ -161,15 +161,25 @@ const STYLE = `
   .slider.dim .fill::after { background: var(--secondary-text-color); }
   .slider.dim ha-icon { color: var(--secondary-text-color); }
 
-  .select { position: relative; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px;
-    border-radius: var(--cf-radius); background: var(--cf-tint); }
-  .select ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); }
-  .select .label { font-size: 14px; color: var(--primary-text-color); }
-  .select select { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; border: none; background: transparent;
-    color: var(--secondary-text-color); font: inherit; font-size: 14px; text-align: right; text-align-last: right; cursor: pointer;
-    padding-right: 30px; outline: none; }
-  .select select option { color: var(--primary-text-color); background: var(--card-background-color, #1c1c1c); }
-  .select .chev { position: absolute; right: 10px; pointer-events: none; }
+  .effect { position: relative; }
+  .select { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 12px; border: none;
+    border-radius: var(--cf-radius); background: var(--cf-tint); color: var(--primary-text-color); font: inherit; cursor: pointer; }
+  .select:disabled { opacity: .45; cursor: default; }
+  .select:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-color); }
+  .select ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); transition: transform .2s; }
+  .select .label { flex: 1; text-align: left; font-size: 14px; }
+  .select .current { font-size: 14px; color: var(--secondary-text-color); }
+  .effect.open .chev { transform: rotate(180deg); }
+  .menu { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 6px); max-height: 264px; overflow-y: auto;
+    padding: 6px; border-radius: var(--cf-radius); background: var(--card-background-color, #1c1c1c);
+    border: 1px solid var(--divider-color, #3a3a3a); box-shadow: 0 8px 24px rgba(0,0,0,.45); display: none; }
+  .effect.open .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .menu button { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: none; border-radius: 8px;
+    background: transparent; color: var(--primary-text-color); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .menu button:hover, .menu button:focus-visible { outline: none; background: var(--cf-tint); }
+  .menu button.current { background: rgba(var(--cf-c, 255, 138, 42), .18); }
+  .menu button ha-icon { --mdc-icon-size: 18px; color: rgb(var(--cf-c, 255, 138, 42)); visibility: hidden; }
+  .menu button.current ha-icon { visibility: visible; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 14px;
@@ -202,8 +212,11 @@ const HTML = `
       <button class="ctl c-tubes"><ha-icon icon="mdi:numeric"></ha-icon><span class="t"><b>Tubes</b><small></small></span></button>
       <button class="ctl c-leds"><ha-icon icon="mdi:led-strip-variant"></ha-icon><span class="t"><b>LEDs</b><small></small></span></button>
     </div>
-    <label class="select s-effect"><ha-icon icon="mdi:palette-outline"></ha-icon><span class="label">Effect</span><select></select>
-      <ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></label>
+    <div class="effect s-effect">
+      <button class="select" aria-haspopup="listbox" aria-expanded="false"><ha-icon icon="mdi:palette-outline"></ha-icon>
+        <span class="label">Effect</span><span class="current"></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button>
+      <div class="menu" role="listbox" aria-label="LED effect"></div>
+    </div>
     <div class="slider sl-leds" tabindex="0" role="slider" aria-label="LED brightness" aria-valuemin="0" aria-valuemax="100">
       <div class="fill"></div><div class="row"><ha-icon icon="mdi:brightness-6"></ha-icon><span class="label">LED brightness</span><span class="value"></span></div>
     </div>
@@ -246,10 +259,12 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
 
     connectedCallback() {
       this._timer = setInterval(() => this._tick(), 1000);
+      if (this._closeMenu) document.addEventListener("click", this._closeMenu);
     }
 
     disconnectedCallback() {
       clearInterval(this._timer);
+      if (this._closeMenu) document.removeEventListener("click", this._closeMenu);
     }
 
     _state(role) {
@@ -268,7 +283,7 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       this._el = {
         card: $("ha-card"), name: $(".name"), live: $(".live"), subtext: $(".subtext"), display: $(".display"),
         digits: [...this.shadowRoot.querySelectorAll(".digit")], underglow: $(".underglow"), ledline: $(".ledline"),
-        cTubes: $(".c-tubes"), cLeds: $(".c-leds"), sEffect: $(".s-effect"), effect: $("select"),
+        cTubes: $(".c-tubes"), cLeds: $(".c-leds"), sEffect: $(".s-effect"), effectBtn: $(".select"), effectNow: $(".current"), menu: $(".menu"),
         slLeds: $(".sl-leds"), slTubes: $(".sl-tubes"), chips: $(".chips"),
       };
       const e = this._el;
@@ -277,8 +292,29 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.display.addEventListener("keydown", (ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), toggleTubes()));
       e.cTubes.addEventListener("click", toggleTubes);
       e.cLeds.addEventListener("click", () => this._call("light", "toggle", { entity_id: this._entities.leds }));
-      e.effect.addEventListener("change", () =>
-        this._call("select", "select_option", { entity_id: this._entities.effect, option: e.effect.value }));
+      const setOpen = (open) => {
+        e.sEffect.classList.toggle("open", open);
+        e.effectBtn.setAttribute("aria-expanded", String(open));
+        if (open) (e.menu.querySelector("button.current") || e.menu.querySelector("button"))?.focus();
+      };
+      e.effectBtn.addEventListener("click", () => setOpen(!e.sEffect.classList.contains("open")));
+      e.menu.addEventListener("click", (ev) => {
+        const item = ev.target.closest("button");
+        if (!item) return;
+        setOpen(false);
+        e.effectNow.textContent = item.dataset.option;
+        this._call("select", "select_option", { entity_id: this._entities.effect, option: item.dataset.option });
+      });
+      e.sEffect.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          setOpen(false);
+          e.effectBtn.focus();
+        }
+      });
+      this._closeMenu = (ev) => {
+        if (!ev.composedPath().includes(e.sEffect)) setOpen(false);
+      };
+      document.addEventListener("click", this._closeMenu);
       this._wireSlider(e.slLeds, (pct) => this._call("light", "turn_on", { entity_id: this._entities.leds, brightness_pct: Math.max(1, pct) }));
       this._wireSlider(e.slTubes, (pct) => {
         const tb = this._state("tubeBrightness");
@@ -385,14 +421,30 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       }
 
       e.sEffect.classList.toggle("hidden", !effect);
-      if (effect && this.shadowRoot.activeElement !== e.effect) {
+      if (effect) {
         const options = effect.attributes.options || [];
-        if (e.effect.dataset.options !== options.join("|")) {
-          e.effect.replaceChildren(...options.map((o) => Object.assign(document.createElement("option"), { value: o, textContent: o })));
-          e.effect.dataset.options = options.join("|");
+        if (e.menu.dataset.options !== options.join("|")) {
+          e.menu.replaceChildren(
+            ...options.map((o) => {
+              const item = document.createElement("button");
+              item.setAttribute("role", "option");
+              item.dataset.option = o;
+              const check = document.createElement("ha-icon");
+              check.setAttribute("icon", "mdi:check");
+              item.append(check, document.createTextNode(o));
+              return item;
+            })
+          );
+          e.menu.dataset.options = options.join("|");
         }
-        e.effect.value = effect.state;
-        e.effect.disabled = effect.state === "unavailable";
+        e.menu.querySelectorAll("button").forEach((b) => {
+          const isCurrent = b.dataset.option === effect.state;
+          b.classList.toggle("current", isCurrent);
+          b.setAttribute("aria-selected", String(isCurrent));
+        });
+        e.sEffect.style.setProperty("--cf-c", rgbVar(ledsRgb || (vfd ? [61, 240, 208] : TUBE_AMBER)));
+        e.effectNow.textContent = effectName;
+        e.effectBtn.disabled = effect.state === "unavailable";
       }
 
       const tb = this._state("tubeBrightness");
