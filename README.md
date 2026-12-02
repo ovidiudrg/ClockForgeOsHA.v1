@@ -81,7 +81,8 @@ The integration brings its own card; nothing to install or add under *Resources*
 - **Effect**: a menu of the clock's effects, the current one ticked.
 - **Brightness**: LEDs and tubes, side by side; drag, click, or use the arrow keys. The tubes slider
   says which level it sets (*Tubes · night* / *Tubes · day*) when the clock uses auto night mode.
-- **Alarm**: the alarm time in large digits (tap it to change it), when it rings next
+- **Alarm** (the alarm button beside the others opens and closes it; the card remembers it per clock):
+  the alarm time in large digits (tap it to change it), when it rings next
   (*Next · Tomorrow 07:30*), an on/off switch, the seven weekdays to tap on or off (each day's time
   under it when they differ), *Every day* / *Weekdays* / *Weekends*, and snooze.
 - **Readings**: temperature, humidity and motion, when the clock has them.

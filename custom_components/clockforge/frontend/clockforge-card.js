@@ -143,6 +143,10 @@ const STYLE = `
   .name { font-size: 16px; font-weight: 500; line-height: 20px; color: var(--primary-text-color);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
+  .subtext { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head .hbtn { width: 36px; height: 36px; }
+  .head { gap: 8px; }
+  .head .titles { margin-right: 4px; }
   .live { width: 7px; height: 7px; border-radius: 50%; background: var(--disabled-color, #777); flex: none; }
   .live.on { background: var(--success-color, #43a047); box-shadow: 0 0 6px var(--success-color, #43a047); }
 
@@ -189,6 +193,8 @@ const STYLE = `
   @keyframes cf-beat { from { box-shadow: 0 0 0 0 rgba(var(--cf-c), .0); } to { box-shadow: 0 0 0 4px rgba(var(--cf-c), .35); } }
   @media (prefers-reduced-motion: reduce) { .hbtn.playing { animation: none; box-shadow: 0 0 0 3px rgba(var(--cf-c), .35); } }
   .hbtn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-color); }
+  .hbtn.open { box-shadow: inset 0 0 0 2px rgba(var(--cf-c), .7); }
+  .hbtn.c-alarm:not(.on).open { box-shadow: inset 0 0 0 2px rgba(var(--rgb-primary-text-color, 225, 225, 225), .35); }
   .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
   .slider { position: relative; height: 40px; border-radius: var(--cf-radius); background: var(--cf-tint); overflow: hidden;
@@ -274,6 +280,7 @@ const HTML = `
       <button class="hbtn c-tubes" aria-label="Tubes"><ha-icon icon="mdi:numeric"></ha-icon></button>
       <button class="hbtn c-leds" aria-label="LEDs"><ha-icon icon="mdi:led-strip-variant"></ha-icon></button>
       <button class="hbtn c-party hidden" aria-label="Party on music"><ha-icon icon="mdi:party-popper"></ha-icon></button>
+      <button class="hbtn c-alarm hidden" aria-label="Alarm settings" aria-expanded="false"><ha-icon icon="mdi:alarm"></ha-icon></button>
     </div>
     <div class="display" tabindex="0" role="button" aria-label="Tubes on or off">
       <div class="tubes">
@@ -376,7 +383,7 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       this._el = {
         card: $("ha-card"), name: $(".name"), live: $(".live"), subtext: $(".subtext"), display: $(".display"),
         digits: [...this.shadowRoot.querySelectorAll(".digit")], underglow: $(".underglow"), ledline: $(".ledline"),
-        cTubes: $(".c-tubes"), cLeds: $(".c-leds"), cParty: $(".c-party"), sEffect: $(".s-effect"), effectBtn: $(".select"), effectNow: $(".current"), menu: $(".menu"),
+        cTubes: $(".c-tubes"), cLeds: $(".c-leds"), cParty: $(".c-party"), cAlarm: $(".c-alarm"), sEffect: $(".s-effect"), effectBtn: $(".select"), effectNow: $(".current"), menu: $(".menu"),
         slLeds: $(".sl-leds"), slTubes: $(".sl-tubes"), chips: $(".chips"),
         alarm: $(".alarm"), alTimeText: $(".al-time-text"), alTimeInput: $(".al-time input"), alNext: $(".al-next"),
         alToggle: $(".al-toggle"), days: $(".days"), alMode: $(".al-mode"), alSnooze: $(".al-snooze"),
@@ -389,6 +396,17 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       e.cLeds.addEventListener("click", () => this._call("light", "toggle", { entity_id: this._entities.leds }));
       e.cParty.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.party }));
       e.alToggle.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.alarm }));
+      // The alarm settings open under the clock from the header button and close again from it;
+      // the card remembers it per clock in this browser.
+      e.cAlarm.addEventListener("click", () => {
+        this._alarmOpen = !this._alarmOpen;
+        try {
+          localStorage.setItem(`clockforge-card-alarm-${this._config.device_id}`, this._alarmOpen ? "1" : "0");
+        } catch (_err) {
+          /* private window: it just is not remembered */
+        }
+        this._renderAlarm(e.display.classList.contains("vfd"));
+      });
       e.alSnooze.addEventListener("click", () => this._call("switch", "toggle", { entity_id: this._entities.alarmSnooze }));
       e.alTimeInput.addEventListener("change", () => {
         if (!e.alTimeInput.value) return;
@@ -502,8 +520,22 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
     _renderAlarm(vfd) {
       const e = this._el;
       const alarm = this._state("alarm");
-      e.alarm.classList.toggle("hidden", !alarm);
+      if (this._alarmOpen === undefined) {
+        try {
+          this._alarmOpen = localStorage.getItem(`clockforge-card-alarm-${this._config.device_id}`) === "1";
+        } catch (_err) {
+          this._alarmOpen = false;
+        }
+      }
+      e.cAlarm.classList.toggle("hidden", !alarm);
+      e.alarm.classList.toggle("hidden", !alarm || !this._alarmOpen);
       if (!alarm) return;
+      const alarmOn = alarm.state === "on";
+      e.cAlarm.classList.toggle("on", alarmOn);
+      e.cAlarm.classList.toggle("open", this._alarmOpen);
+      e.cAlarm.setAttribute("aria-expanded", String(this._alarmOpen));
+      e.cAlarm.querySelector("ha-icon").setAttribute("icon", alarmOn ? "mdi:alarm" : "mdi:alarm-off");
+      e.cAlarm.style.setProperty("--cf-c", rgbVar(vfd ? [61, 240, 208] : TUBE_AMBER));
       const usable = alarm.state !== "unavailable";
       const on = alarm.state === "on";
       const a = alarm.attributes;
@@ -522,6 +554,7 @@ if (typeof HTMLElement !== "undefined" && !customElements.get("clockforge-card")
       const hour12 = hass.locale && hass.locale.time_format === "12";
       const nextText = on && next && next.state && next.state !== "unknown" ? nextAlarmText(next.state, new Date(), tz, lang, hour12) : "";
       e.alNext.textContent = on ? (nextText ? `Next · ${nextText}` : "On") : "Off";
+      e.cAlarm.title = on ? `Alarm ${a.time || ""}${nextText ? ` · Next ${nextText}` : ""}` : "Alarm off";
       const days = new Set(a.days || []);
       const times = a.times || {};
       const distinct = new Set(Object.values(times)).size > 1;
