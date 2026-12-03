@@ -19,6 +19,10 @@ _LOGGER = logging.getLogger(__name__)
 
 # What the relay says when it refuses, in words a user can act on.
 REFUSAL_TEXT = {
+    "already_current": "This clock already runs the latest firmware.",
+    "no_compatible_release": "The relay has no firmware for this clock (or its rollout is paused).",
+    "ota_job_already_active": "This clock already has a firmware update in progress.",
+    "image_too_large_for_device": "The new firmware does not fit this clock's partitions.",
     "device_not_found": "This clock is not linked to the token's account any more.",
     "integration_command_not_allowed": "Home Assistant may not send this command.",
     "integration_setting_not_allowed": "Home Assistant may not change this setting.",
@@ -52,6 +56,21 @@ class ClockForgeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
     def _with_overrides(self) -> dict[str, dict[str, Any]]:
         return self._overrides.apply(self._reported, time.time(), self._reports())
+
+    async def async_install_firmware(self, uid: str) -> None:
+        """Asks the relay to install the latest firmware on the clock; shows it as installing."""
+        try:
+            await self.client.install_firmware(uid)
+        except RelayAuthError as err:
+            self.entry.async_start_reauth(self.hass)
+            raise HomeAssistantError("The ClockForge token was refused (revoked?)") from err
+        except RelayRefusedError as err:
+            raise HomeAssistantError(REFUSAL_TEXT.get(err.code, f"The relay refused it: {err.code}")) from err
+        except RelayError as err:
+            raise HomeAssistantError(f"Could not reach the ClockForge relay: {err.code}") from err
+        report = self._reports().get(uid)
+        self._overrides.set(uid, "firmwareUpdate", "installing", True, time.time(), report)
+        self.async_set_updated_data(self._with_overrides())
 
     async def async_command(
         self,

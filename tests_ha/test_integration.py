@@ -33,6 +33,10 @@ CF6 = {
     "outdoor": {"temperature": 4.5, "humidity": 80, "pressure": 1012},
     "system": {"uptimeSeconds": 3600, "rssiDbm": -58, "freeHeapBytes": 90000, "minFreeHeapBytes": 41000},
     "sound": {"available": True, "partyAuto": True, "party": True, "music": True, "bpm": 124},
+    "firmwareUpdate": {
+        "installed": "cf6-stable-20261202-r6", "latest": "cf6-stable-20261203-r1",
+        "notes": "Party on music in Home Assistant.", "installing": False, "progress": None,
+    },
     "alarm": {
         "enabled": True, "hour": 6, "minute": 0, "weekly": True, "daysMask": 62,
         "weeklyHours": [9, 7, 7, 7, 7, 7, 9], "weeklyMinutes": [0, 30, 30, 30, 30, 15, 0],
@@ -409,4 +413,21 @@ async def test_leds_mode_on_auto_off(hass: HomeAssistant, aioclient_mock) -> Non
     )
     assert commands(aioclient_mock)[-1]["payload"] == {"lighting_enabled": False}
     assert hass.states.get("light.living_room_leds").state == "off"
+
+
+async def test_firmware_update_entity_installs_the_relays_release(hass: HomeAssistant, aioclient_mock) -> None:
+    await setup_entry(hass, aioclient_mock)
+    aioclient_mock.post(
+        f"{RELAY}/v1/integration/devices/{CF6['uid']}/firmware/install", status=201, json={"job": {"id": "j1", "status": "queued"}}
+    )
+    update = hass.states.get("update.living_room_firmware")
+    assert update.state == "on", "a newer release is offered"
+    assert update.attributes["installed_version"] == "cf6-stable-20261202-r6"
+    assert update.attributes["latest_version"] == "cf6-stable-20261203-r1"
+    assert update.attributes["release_summary"] == "Party on music in Home Assistant."
+
+    await hass.services.async_call("update", "install", {ATTR_ENTITY_ID: "update.living_room_firmware"}, blocking=True)
+    posts = [call for call in aioclient_mock.mock_calls if call[0] == "POST" and str(call[1]).endswith("/firmware/install")]
+    assert len(posts) == 1, "only the install route, never a version the caller picks"
+    assert hass.states.get("update.living_room_firmware").attributes["in_progress"] is True, "shown at once"
 

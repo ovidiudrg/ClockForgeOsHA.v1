@@ -29,6 +29,7 @@ services for notifications, messages and synchronised light shows, and its own d
 | **Alarm** (switch), **Alarm time** (time), **Next alarm** (timestamp), **Alarm snooze** (switch) | The clock's alarm: on/off, its time, when it rings next, snooze. The Alarm switch's attributes carry the schedule (`days`, `times`, `weekly`). On a weekly schedule, setting the time sets it on every chosen day. |
 | **Alarm tune** (select) | Clocks that play melodies (cf4). |
 | **Cathode protection**, **Sync time**, **Stop alarm** (buttons) | Run once. |
+| **Firmware** (update) | The installed and the latest firmware, its release notes, and **Install**: only the latest stable release the relay offers this clock (compatible, and allowed by its rollout). The clock downloads and checks the signed image itself, then restarts. Also listed under Settings → Updates. |
 | **Online**, firmware, last report, Wi-Fi signal, uptime | Diagnostics. |
 
 The clocks report to the relay every minute, and a few seconds after a command on recent firmware;
@@ -111,7 +112,8 @@ under *Resources* by hand, remove it: the integration loads the card itself.
    `https://relay.clockforge.app` and the token.
 
 A token sees only the clocks of the account that made it, and can only do the everyday things
-above: it cannot change Wi-Fi or passwords, restart, reset or update a clock. Revoke it in the
+above: it cannot change Wi-Fi or passwords, restart or reset a clock, and it can update a clock only to
+the release the relay itself offers it. Revoke it in the
 console at any time; Home Assistant then asks for a new one.
 
 New clocks added to the account appear after reloading the integration.

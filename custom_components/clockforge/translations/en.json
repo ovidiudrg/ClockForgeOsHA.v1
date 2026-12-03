@@ -172,6 +172,11 @@
       "alarm_time": {
         "name": "Alarm time"
       }
+    },
+    "update": {
+      "firmware_update": {
+        "name": "Firmware"
+      }
     }
   },
   "services": {

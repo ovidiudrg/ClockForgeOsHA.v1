@@ -92,3 +92,13 @@ def test_relay_trouble_is_a_relay_error(session, code):
         run(client.devices())
     assert err.value.code == code
     assert not isinstance(err.value, api.RelayAuthError)
+
+
+def test_install_firmware_posts_to_the_install_route():
+    session = FakeSession(201, {"job": {"id": "j1"}})
+    client = api.RelayClient(session, "https://relay.example", TOKEN)
+    run(client.install_firmware("cf6-ABC"))
+    call = session.calls[-1]
+    assert call["method"] == "POST" and call["url"].endswith("/v1/integration/devices/cf6-ABC/firmware/install")
+    assert call["json"] == {}
+

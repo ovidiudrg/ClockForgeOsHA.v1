@@ -76,3 +76,8 @@ class RelayClient:
         )
         command = result.get("command")
         return command if isinstance(command, dict) else {}
+
+    async def install_firmware(self, uid: str) -> dict[str, Any]:
+        """Queues the latest stable release the relay offers this clock."""
+        return await self._request("POST", f"/v1/integration/devices/{uid}/firmware/install", {})
+

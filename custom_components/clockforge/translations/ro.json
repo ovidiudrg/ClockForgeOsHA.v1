@@ -172,6 +172,11 @@
       "alarm_time": {
         "name": "Ora alarmei"
       }
+    },
+    "update": {
+      "firmware_update": {
+        "name": "Firmware"
+      }
     }
   },
   "services": {
